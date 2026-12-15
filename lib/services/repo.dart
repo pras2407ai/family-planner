@@ -116,12 +116,18 @@ class Repo {
     await app.refresh();
   }
 
+  /// Saves the invite and emails it (server side, from the family's Gmail).
   static Future<void> inviteByEmail(String email) async {
-    await db.from('family_invites').insert({
-      'family_id': app.family!.id,
-      'email': email.trim().toLowerCase(),
-      'invited_by': app.uid,
-    });
+    try {
+      await db.functions.invoke('send-invite', body: {'email': email.trim()});
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw Exception(
+        d is Map && d['error'] != null
+            ? d['error']
+            : 'Could not send the invite.',
+      );
+    }
   }
 
   static Future<List<FamilyInvite>> sentInvites() async {
