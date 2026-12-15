@@ -26,5 +26,42 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "family_planner/native")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "timezone" -> result.success(NativeBridge.timezone())
+                        "listCalendars" -> result.success(NativeBridge.listCalendars(this))
+                        "events" -> result.success(
+                            NativeBridge.events(
+                                this,
+                                call.argument<List<String>>("calendarIds") ?: emptyList(),
+                                (call.argument<Number>("from") ?: 0).toLong(),
+                                (call.argument<Number>("to") ?: 0).toLong(),
+                            )
+                        )
+                        "insertEvent" -> result.success(
+                            NativeBridge.insertEvent(
+                                this,
+                                call.argument<String>("calendarId")!!,
+                                call.argument<String>("title") ?: "",
+                                call.argument<String>("description"),
+                                call.argument<String>("location"),
+                                (call.argument<Number>("begin") ?: 0).toLong(),
+                                (call.argument<Number>("end") ?: 0).toLong(),
+                                call.argument<Boolean>("allDay") ?: false,
+                            )
+                        )
+                        "smsInbox" -> result.success(
+                            NativeBridge.smsInbox(this, (call.argument<Number>("since") ?: 0).toLong())
+                        )
+                        else -> result.notImplemented()
+                    }
+                } catch (e: SecurityException) {
+                    result.error("permission", e.message, null)
+                } catch (e: Exception) {
+                    result.error("failed", e.message, null)
+                }
+            }
     }
 }

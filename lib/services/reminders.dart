@@ -1,9 +1,9 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models.dart';
+import 'native.dart';
 
 /// Phone notifications for appointments, reminders and to-dos the person
 /// owns or has accepted. Rescheduled from scratch whenever items load.
@@ -15,8 +15,8 @@ class Reminders {
     if (_ready) return;
     tzdata.initializeTimeZones();
     try {
-      final info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
+      final name = await NativeApi.timezone();
+      if (name != null) tz.setLocalLocation(tz.getLocation(name));
     } catch (_) {
       // Falls back to UTC; times still fire at the right instant.
     }

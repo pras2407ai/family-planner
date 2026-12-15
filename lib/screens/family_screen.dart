@@ -1,9 +1,9 @@
-import 'package:device_calendar/device_calendar.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../services/calendar_sync.dart';
+import '../services/native.dart';
 import '../services/repo.dart';
 import '../widgets.dart';
 
@@ -18,7 +18,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   bool _calEnabled = false;
   Set<String> _calIds = {};
   String? _writeCal;
-  List<Calendar> _cals = [];
+  List<PhoneCalendar> _cals = [];
 
   @override
   void initState() {
@@ -31,7 +31,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final enabled = await CalendarSync.isEnabled();
     final ids = await CalendarSync.selectedIds();
     final w = await CalendarSync.writeCalendarId();
-    final cals = enabled ? await CalendarSync.calendars() : <Calendar>[];
+    final cals = enabled ? await CalendarSync.calendars() : <PhoneCalendar>[];
     if (mounted) {
       setState(() {
         _sent = sent;
@@ -80,7 +80,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         if (mounted) toast(context, 'Calendar permission is needed to share your calendar.');
         return;
       }
-      final ids = _calIds.isEmpty ? cals.map((c) => c.id!).toSet() : _calIds;
+      final ids = _calIds.isEmpty ? cals.map((c) => c.id).toSet() : _calIds;
       await CalendarSync.setSelection(ids, true);
       final n = await CalendarSync.sync();
       if (mounted) toast(context, 'Shared $n events with your family.');
@@ -225,12 +225,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 if (_calEnabled)
                   ..._cals.map((c) => CheckboxListTile(
                         dense: true,
-                        title: Text(c.name ?? 'Calendar'),
-                        subtitle: Text(c.accountName ?? ''),
+                        title: Text(c.name),
+                        subtitle: Text(c.account),
                         value: _calIds.contains(c.id),
                         onChanged: (v) async {
                           final ids = {..._calIds};
-                          v == true ? ids.add(c.id!) : ids.remove(c.id);
+                          v == true ? ids.add(c.id) : ids.remove(c.id);
                           await CalendarSync.setSelection(ids, true);
                           await CalendarSync.sync();
                           await _loadLocal();
@@ -245,8 +245,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       items: [
                         const DropdownMenuItem<String?>(value: null, child: Text('Don\'t add')),
                         ..._cals
-                            .where((c) => c.isReadOnly != true)
-                            .map((c) => DropdownMenuItem<String?>(value: c.id, child: Text(c.name ?? ''))),
+                            .where((c) => !c.readOnly)
+                            .map((c) => DropdownMenuItem<String?>(value: c.id, child: Text(c.name))),
                       ],
                       onChanged: (v) async {
                         await CalendarSync.setWriteCalendarId(v);

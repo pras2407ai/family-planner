@@ -1,28 +1,25 @@
-import 'package:device_calendar/device_calendar.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models.dart';
+import 'native.dart';
 import 'repo.dart';
 
 /// Copies events from the phone's calendars (Google, Outlook, Samsung...)
 /// into the family's shared view, and adds planner appointments to the phone.
 class CalendarSync {
-  static final _plugin = DeviceCalendarPlugin();
   static const _prefKey = 'calendar_sync_ids';
   static const _enabledKey = 'calendar_sync_enabled';
   static const _writeKey = 'calendar_write_id';
 
   static Future<bool> ensurePermission() async {
-    final has = await _plugin.hasPermissions();
-    if (has.data == true) return true;
-    final req = await _plugin.requestPermissions();
-    return req.data == true;
+    if (await Permission.calendarFullAccess.isGranted) return true;
+    return (await Permission.calendarFullAccess.request()).isGranted;
   }
 
-  static Future<List<Calendar>> calendars() async {
+  static Future<List<PhoneCalendar>> calendars() async {
     if (!await ensurePermission()) return [];
-    final r = await _plugin.retrieveCalendars();
-    return r.data?.toList() ?? [];
+    return NativeApi.calendars();
   }
 
   static Future<bool> isEnabled() async =>
@@ -67,29 +64,22 @@ class CalendarSync {
     final to = DateTime.now().add(const Duration(days: 90));
     final cals = {for (final c in await calendars()) c.id: c};
     final rows = <Map<String, dynamic>>[];
-    for (final id in ids) {
-      final cal = cals[id];
-      if (cal == null) continue;
-      final r = await _plugin.retrieveEvents(
-        id,
-        RetrieveEventsParams(startDate: from, endDate: to),
-      );
-      for (final e in r.data ?? const <Event>[]) {
-        if (e.start == null || e.end == null) continue;
-        // Skip copies of our own planner items so they don't show twice.
-        if ((e.description ?? '').contains('[Family Planner]')) continue;
-        rows.add({
-          'user_id': uid,
-          'source_id': '${cal.id}:${e.eventId}:${e.start!.millisecondsSinceEpoch}',
-          'calendar_name': cal.name ?? '',
-          'title': e.title ?? 'Busy',
-          'location': e.location,
-          'starts_at': e.start!.toUtc().toIso8601String(),
-          'ends_at': e.end!.toUtc().toIso8601String(),
-          'all_day': e.allDay ?? false,
-          'synced_at': DateTime.now().toUtc().toIso8601String(),
-        });
-      }
+    final events =
+        await NativeApi.events(ids.where(cals.containsKey).toList(), from, to);
+    for (final e in events) {
+      // Skip copies of our own planner items so they don't show twice.
+      if ((e.description ?? '').contains('[Family Planner]')) continue;
+      rows.add({
+        'user_id': uid,
+        'source_id': '${e.calendarId}:${e.eventId}:${e.start.millisecondsSinceEpoch}',
+        'calendar_name': cals[e.calendarId]?.name ?? '',
+        'title': (e.title ?? '').isEmpty ? 'Busy' : e.title,
+        'location': e.location,
+        'starts_at': e.start.toUtc().toIso8601String(),
+        'ends_at': e.end.toUtc().toIso8601String(),
+        'all_day': e.allDay,
+        'synced_at': DateTime.now().toUtc().toIso8601String(),
+      });
     }
     // Replace this person's window with the fresh copy.
     await db
@@ -113,15 +103,15 @@ class CalendarSync {
     if (!await ensurePermission()) return false;
     final start = item.startsAt!;
     final end = item.endsAt ?? start.add(const Duration(hours: 1));
-    final ev = Event(
-      calId,
+    final id = await NativeApi.insertEvent(
+      calendarId: calId,
       title: item.title,
       description: '${item.notes ?? ''}\n[Family Planner]'.trim(),
+      location: item.location,
       start: start,
       end: end,
       allDay: item.allDay,
-    )..location = item.location;
-    final r = await _plugin.createOrUpdateEvent(ev);
-    return r?.isSuccess ?? false;
+    );
+    return id != null;
   }
 }

@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:another_telephony/telephony.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'expense_parser.dart';
+import 'native.dart';
 import 'repo.dart';
 
 class ScanResult {
@@ -61,20 +61,16 @@ class MessageScanner {
     final p = await SharedPreferences.getInstance();
     final since = p.getInt(_lastSms) ??
         DateTime.now().subtract(Duration(days: firstRunDays)).millisecondsSinceEpoch;
-    final msgs = await Telephony.instance.getInboxSms(
-      columns: [SmsColumn.ADDRESS, SmsColumn.BODY, SmsColumn.DATE],
-      filter: SmsFilter.where(SmsColumn.DATE).greaterThan(since.toString()),
-      sortOrder: [OrderBy(SmsColumn.DATE, sort: Sort.DESC)],
-    );
+    final msgs = await NativeApi.smsInbox(since);
     final parsed = <ParsedExpense>[];
     var newest = since;
     for (final m in msgs) {
-      final date = m.date ?? 0;
+      final date = m.date;
       if (date > newest) newest = date;
       final e = ExpenseParser.parse(
-        m.body ?? '',
+        m.body,
         receivedAt: DateTime.fromMillisecondsSinceEpoch(date),
-        sender: m.address ?? '',
+        sender: m.address,
       );
       if (e != null) parsed.add(e);
     }
