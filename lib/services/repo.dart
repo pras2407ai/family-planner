@@ -401,10 +401,20 @@ class Repo {
     'category': category ?? guessGroceryCategory(name),
   });
 
-  static Future<void> toggleGrocery(GroceryItem g) => db
+  static Future<void> setGroceryChecked(String id, bool checked) => db
       .from('grocery_items')
-      .update({'checked': !g.checked, 'checked_by': g.checked ? null : app.uid})
-      .eq('id', g.id);
+      .update({'checked': checked, 'checked_by': checked ? app.uid : null})
+      .eq('id', id);
+
+  static Future<void> updateGrocery(
+    String id, {
+    required String name,
+    String? quantity,
+    required String category,
+  }) => db
+      .from('grocery_items')
+      .update({'name': name, 'quantity': quantity, 'category': category})
+      .eq('id', id);
 
   static Future<void> deleteGrocery(String id) =>
       db.from('grocery_items').delete().eq('id', id);

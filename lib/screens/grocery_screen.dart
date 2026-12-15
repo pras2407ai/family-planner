@@ -15,6 +15,53 @@ class _GroceryScreenState extends State<GroceryScreen> {
   String? _familyId;
   Stream<List<GroceryItem>>? _stream;
 
+  /// Shown at once on tap, before the server confirms.
+  final Map<String, bool> _checkedNow = {};
+  final Set<String> _removedNow = {};
+
+  bool _isChecked(GroceryItem g) => _checkedNow[g.id] ?? g.checked;
+
+  Future<void> _toggle(GroceryItem g) async {
+    final now = !_isChecked(g);
+    setState(() => _checkedNow[g.id] = now);
+    try {
+      await Repo.setGroceryChecked(g.id, now);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _checkedNow.remove(g.id));
+        showError(context, e);
+      }
+    }
+  }
+
+  Future<void> _remove(GroceryItem g) async {
+    setState(() => _removedNow.add(g.id));
+    try {
+      await Repo.deleteGrocery(g.id);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _removedNow.remove(g.id));
+        showError(context, e);
+      }
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Removed ${g.name}'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => Repo.addGrocery(
+            g.name,
+            quantity: g.quantity,
+            category: g.category,
+          ),
+        ),
+      ),
+    );
+  }
+
   void _ensureStream() {
     if (_familyId != app.family?.id) {
       _familyId = app.family?.id;
@@ -54,18 +101,47 @@ class _GroceryScreenState extends State<GroceryScreen> {
 
   Future<void> _edit(GroceryItem g) async {
     var cat = g.category;
-    await showModalBottomSheet<void>(
+    final name = TextEditingController(text: g.name);
+    final qty = TextEditingController(text: g.quantity ?? '');
+    final save = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.of(c).viewInsets.bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(g.name, style: Theme.of(c).textTheme.titleLarge),
+                Text('Edit item', style: Theme.of(c).textTheme.titleLarge),
                 Text('Added by ${app.nameOf(g.addedBy)}'),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: name,
+                        autofocus: true,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(labelText: 'Item'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: qty,
+                        decoration: const InputDecoration(labelText: 'Qty'),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 6,
@@ -75,25 +151,28 @@ class _GroceryScreenState extends State<GroceryScreen> {
                         (k) => ChoiceChip(
                           label: Text(k),
                           selected: k == cat,
-                          onSelected: (_) async {
-                            set(() => cat = k);
-                            await db
-                                .from('grocery_items')
-                                .update({'category': k})
-                                .eq('id', g.id);
-                          },
+                          onSelected: (_) => set(() => cat = k),
                         ),
                       )
                       .toList(),
                 ),
                 const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: () async {
-                    await Repo.deleteGrocery(g.id);
-                    if (c.mounted) Navigator.pop(c);
-                  },
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Remove from list'),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(c, false);
+                        _remove(g);
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Remove'),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: const Text('Save'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -101,6 +180,17 @@ class _GroceryScreenState extends State<GroceryScreen> {
         ),
       ),
     );
+    if (save != true || name.text.trim().isEmpty) return;
+    try {
+      await Repo.updateGrocery(
+        g.id,
+        name: name.text.trim(),
+        quantity: qty.text.trim().isEmpty ? null : qty.text.trim(),
+        category: cat,
+      );
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
   }
 
   @override
@@ -125,7 +215,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
         title: const Text('Groceries'),
         actions: [
           IconButton(
-            tooltip: 'Clear bought items',
+            tooltip: 'Remove ticked items',
             icon: const Icon(Icons.cleaning_services_outlined),
             onPressed: () => Repo.clearChecked(),
           ),
@@ -157,12 +247,23 @@ class _GroceryScreenState extends State<GroceryScreen> {
                   return Center(child: Text('Could not load: ${snap.error}'));
                 if (!snap.hasData)
                   return const Center(child: CircularProgressIndicator());
-                final all = snap.data!;
-                final open = all.where((g) => !g.checked).toList();
-                final bought = all.where((g) => g.checked).toList();
+                final all = snap.data!
+                    .where((g) => !_removedNow.contains(g.id))
+                    .toList();
+                // Forget local taps once the server agrees.
+                for (final g in snap.data!) {
+                  if (_checkedNow[g.id] == g.checked) _checkedNow.remove(g.id);
+                }
                 final groups = <String, List<GroceryItem>>{};
-                for (final g in open) {
+                for (final g in all) {
                   groups.putIfAbsent(g.category, () => []).add(g);
+                }
+                // Ticked items stay in place, struck through, below the rest.
+                for (final l in groups.values) {
+                  l.sort((a, b) {
+                    final c = (_isChecked(a) ? 1 : 0) - (_isChecked(b) ? 1 : 0);
+                    return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
+                  });
                 }
                 final cats =
                     groceryCategories.where(groups.containsKey).toList()
@@ -171,22 +272,41 @@ class _GroceryScreenState extends State<GroceryScreen> {
                           (k) => !groceryCategories.contains(k),
                         ),
                       );
-                Widget tile(GroceryItem g) => CheckboxListTile(
-                  value: g.checked,
-                  onChanged: (_) => Repo.toggleGrocery(g),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(
-                    g.quantity == null ? g.name : '${g.name}  ·  ${g.quantity}',
-                    style: TextStyle(
-                      decoration: g.checked ? TextDecoration.lineThrough : null,
-                      color: g.checked ? Colors.grey : null,
+                Widget tile(GroceryItem g) {
+                  final done = _isChecked(g);
+                  return CheckboxListTile(
+                    value: done,
+                    onChanged: (_) => _toggle(g),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: const EdgeInsets.only(left: 8),
+                    title: Text(
+                      g.quantity == null
+                          ? g.name
+                          : '${g.name}  ·  ${g.quantity}',
+                      style: TextStyle(
+                        decoration: done ? TextDecoration.lineThrough : null,
+                        color: done ? Colors.grey : null,
+                      ),
                     ),
-                  ),
-                  secondary: GestureDetector(
-                    onTap: () => _edit(g),
-                    child: PersonAvatar(g.addedBy, radius: 12),
-                  ),
-                );
+                    secondary: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PersonAvatar(g.addedBy, radius: 11),
+                        IconButton(
+                          tooltip: 'Edit',
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          onPressed: () => _edit(g),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove',
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                          onPressed: () => _remove(g),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
                 if (all.isEmpty) {
                   return const Center(
                     child: Text(
@@ -198,20 +318,10 @@ class _GroceryScreenState extends State<GroceryScreen> {
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
                     for (final c in cats) ...[
-                      SectionHeader('$c (${groups[c]!.length})'),
-                      ...groups[c]!.map(
-                        (g) => GestureDetector(
-                          onLongPress: () => _edit(g),
-                          child: tile(g),
-                        ),
-                      ),
-                    ],
-                    if (bought.isNotEmpty) ...[
                       SectionHeader(
-                        'In the basket (${bought.length})',
-                        color: Colors.grey,
+                        '$c (${groups[c]!.where((g) => !_isChecked(g)).length})',
                       ),
-                      ...bought.map(tile),
+                      ...groups[c]!.map(tile),
                     ],
                   ],
                 );
