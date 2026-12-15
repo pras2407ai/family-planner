@@ -27,7 +27,6 @@ class FamilyScreen extends StatefulWidget {
 }
 
 class _FamilyScreenState extends State<FamilyScreen> {
-  List<FamilyInvite> _sent = [];
   bool _calEnabled = false;
   Set<String> _calIds = {};
   String? _writeCal;
@@ -40,14 +39,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
   }
 
   Future<void> _loadLocal() async {
-    final sent = await Repo.sentInvites().catchError((_) => <FamilyInvite>[]);
     final enabled = !kIsWeb && await CalendarSync.isEnabled();
     final ids = await CalendarSync.selectedIds();
     final w = await CalendarSync.writeCalendarId();
     final cals = enabled ? await CalendarSync.calendars() : <PhoneCalendar>[];
     if (mounted) {
       setState(() {
-        _sent = sent;
         _calEnabled = enabled;
         _calIds = ids;
         _writeCal = w;
@@ -264,7 +261,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       subtitle: Text(p.email),
                     ),
                   ),
-                  ..._sent.map(
+                  ...app.sentInvites.map(
                     (i) => ListTile(
                       leading: const Icon(Icons.mail_outline),
                       title: Text(i.email),

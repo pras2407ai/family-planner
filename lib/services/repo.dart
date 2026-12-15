@@ -15,7 +15,12 @@ class AppState extends ChangeNotifier {
   Family? family;
   Map<String, Profile> members = {};
   List<FamilyInvite> myInvites = [];
+
+  /// Invites my family sent that nobody has answered yet.
+  List<FamilyInvite> sentInvites = [];
   bool loading = false;
+  RealtimeChannel? _live;
+  Timer? _debounce;
 
   String? get uid => db.auth.currentUser?.id;
 
@@ -60,8 +65,16 @@ class AppState extends ChangeNotifier {
           for (final p in profs) p['id'] as String: Profile.fromMap(p),
         };
         if (me != null) members.putIfAbsent(me!.id, () => me!);
+        final sent = await db
+            .from('family_invites')
+            .select()
+            .eq('family_id', family!.id)
+            .eq('status', 'pending')
+            .order('created_at');
+        sentInvites = sent.map(FamilyInvite.fromMap).toList();
       } else {
         family = null;
+        sentInvites = [];
         members = {if (me != null) me!.id: me!};
       }
       final email = db.auth.currentUser?.email?.toLowerCase();
@@ -77,9 +90,39 @@ class AppState extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+    _listen();
+  }
+
+  /// Refresh by itself when someone joins, leaves, or an invite changes.
+  void _listen() {
+    if (_live != null) return;
+    void later(_) {
+      _debounce?.cancel();
+      _debounce = Timer(const Duration(milliseconds: 600), refresh);
+    }
+
+    _live = db
+        .channel('family-live')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'family_members',
+          callback: later,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'family_invites',
+          callback: later,
+        )
+        .subscribe();
   }
 
   void clear() {
+    if (_live != null) db.removeChannel(_live!);
+    _live = null;
+    _debounce?.cancel();
+    sentInvites = [];
     me = null;
     family = null;
     members = {};
@@ -128,21 +171,15 @@ class Repo {
             ? d['error']
             : 'Could not send the invite.',
       );
+    } finally {
+      await app.refresh();
     }
   }
 
-  static Future<List<FamilyInvite>> sentInvites() async {
-    if (app.family == null) return [];
-    final rows = await db
-        .from('family_invites')
-        .select()
-        .eq('family_id', app.family!.id)
-        .eq('status', 'pending');
-    return rows.map(FamilyInvite.fromMap).toList();
+  static Future<void> cancelInvite(String id) async {
+    await db.from('family_invites').delete().eq('id', id);
+    await app.refresh();
   }
-
-  static Future<void> cancelInvite(String id) =>
-      db.from('family_invites').delete().eq('id', id);
 
   static Future<void> updateName(String name) async {
     await db.from('profiles').update({'display_name': name}).eq('id', app.uid!);

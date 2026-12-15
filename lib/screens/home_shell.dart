@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/calendar_sync.dart';
 import '../services/message_scanner.dart';
@@ -27,6 +28,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _backgroundWork();
+    SharedPreferences.getInstance().then((p) {
+      final t = p.getInt('tab') ?? 0;
+      if (mounted && t != _tab && t >= 0 && t < 5) setState(() => _tab = t);
+    });
+  }
+
+  void _setTab(int i) {
+    setState(() => _tab = i);
+    SharedPreferences.getInstance().then((p) => p.setInt('tab', i));
   }
 
   @override
@@ -37,7 +47,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _backgroundWork();
+    if (state == AppLifecycleState.resumed) {
+      app.refresh();
+      _backgroundWork();
+    }
   }
 
   /// Share the phone calendar and pick up new expense messages, at most
@@ -67,7 +80,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           body: IndexedStack(index: _tab, children: pages),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
+            onDestinationSelected: _setTab,
             destinations: [
               const NavigationDestination(
                 icon: Icon(Icons.today_outlined),
