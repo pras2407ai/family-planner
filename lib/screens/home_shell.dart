@@ -69,12 +69,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: app,
       builder: (context, _) {
-        final pages = [
-          const TodayScreen(),
-          const CalendarScreen(),
-          const GroceryScreen(),
-          const ExpensesScreen(),
-          const FamilyScreen(),
+        // Not const: every tab rebuilds when the family loads or changes.
+        // ignore: prefer_const_constructors
+        final pages = <Widget>[
+          // ignore: prefer_const_constructors
+          TodayScreen(),
+          // ignore: prefer_const_constructors
+          CalendarScreen(),
+          // ignore: prefer_const_constructors
+          GroceryScreen(),
+          // ignore: prefer_const_constructors
+          ExpensesScreen(),
+          // ignore: prefer_const_constructors
+          FamilyScreen(),
         ];
         return Scaffold(
           body: IndexedStack(index: _tab, children: pages),
