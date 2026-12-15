@@ -50,15 +50,16 @@ class AppState extends ChangeNotifier {
         family = Family.fromMap(f);
         final rows = await db
             .from('family_members')
-            .select('user_id, profiles:user_id(id, display_name, email)')
+            .select('user_id')
             .eq('family_id', family!.id);
-        members = {};
-        for (final r in rows) {
-          final prof = r['profiles'];
-          if (prof is Map<String, dynamic>) {
-            members[r['user_id'] as String] = Profile.fromMap(prof);
-          }
-        }
+        final ids = [for (final r in rows) r['user_id'] as String];
+        final profs = ids.isEmpty
+            ? <Map<String, dynamic>>[]
+            : await db.from('profiles').select().inFilter('id', ids);
+        members = {
+          for (final p in profs) p['id'] as String: Profile.fromMap(p),
+        };
+        if (me != null) members.putIfAbsent(me!.id, () => me!);
       } else {
         family = null;
         members = {if (me != null) me!.id: me!};
