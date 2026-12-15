@@ -13,7 +13,10 @@ import 'services/repo.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Config.isConfigured) {
-    await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabaseKey);
+    await Supabase.initialize(
+      url: Config.supabaseUrl,
+      publishableKey: Config.supabaseKey,
+    );
   }
   if (!kIsWeb) unawaited(Reminders.init().catchError((_) {}));
   runApp(const FamilyPlannerApp());
@@ -25,10 +28,13 @@ class FamilyPlannerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ThemeData theme(Brightness b) => ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3F6CDF), brightness: b),
-          useMaterial3: true,
-          cardTheme: const CardThemeData(elevation: 0.5),
-        );
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3F6CDF),
+        brightness: b,
+      ),
+      useMaterial3: true,
+      cardTheme: const CardThemeData(elevation: 0.5),
+    );
     return MaterialApp(
       title: 'Family Planner',
       debugShowCheckedModeBanner: false,
@@ -77,15 +83,15 @@ class _NotConfigured extends StatelessWidget {
   const _NotConfigured();
   @override
   Widget build(BuildContext context) => const Scaffold(
-        body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'This build has no server settings.\nRebuild with SUPABASE_URL and '
-              'SUPABASE_ANON_KEY set (see README).',
-              textAlign: TextAlign.center,
-            ),
-          ),
+    body: Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Text(
+          'This build has no server settings.\nRebuild with SUPABASE_URL and '
+          'SUPABASE_ANON_KEY set (see README).',
+          textAlign: TextAlign.center,
         ),
-      );
+      ),
+    ),
+  );
 }

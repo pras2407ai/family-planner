@@ -59,8 +59,11 @@ class MessageScanner {
     if (!await smsEnabled()) return ScanResult(0, 0);
     if (!await Permission.sms.isGranted) return ScanResult(0, 0);
     final p = await SharedPreferences.getInstance();
-    final since = p.getInt(_lastSms) ??
-        DateTime.now().subtract(Duration(days: firstRunDays)).millisecondsSinceEpoch;
+    final since =
+        p.getInt(_lastSms) ??
+        DateTime.now()
+            .subtract(Duration(days: firstRunDays))
+            .millisecondsSinceEpoch;
     final msgs = await NativeApi.smsInbox(since);
     final parsed = <ParsedExpense>[];
     var newest = since;

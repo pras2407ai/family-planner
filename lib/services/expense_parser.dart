@@ -23,7 +23,8 @@ class ParsedExpense {
   final String rawText;
 
   @override
-  String toString() => 'ParsedExpense($amount $currency @ $merchant [$category])';
+  String toString() =>
+      'ParsedExpense($amount $currency @ $merchant [$category])';
 }
 
 /// Reads bank / card / UPI / wallet messages and pulls out debits.
@@ -52,17 +53,36 @@ class ExpenseParser {
       r'(rs\.?|inr|₹|eur|€|usd|us\$|\$|gbp|£|aed|sgd|chf)';
   static const _number = r'(\d(?:[\d,.]*\d)?)';
 
-  static final _amountBefore =
-      RegExp('$_currencyToken\\s?$_number', caseSensitive: false);
-  static final _amountAfter =
-      RegExp('$_number\\s?$_currencyToken(?![a-z])', caseSensitive: false);
+  static final _amountBefore = RegExp(
+    '$_currencyToken\\s?$_number',
+    caseSensitive: false,
+  );
+  static final _amountAfter = RegExp(
+    '$_number\\s?$_currencyToken(?![a-z])',
+    caseSensitive: false,
+  );
 
   static final _merchantPatterns = <RegExp>[
-    RegExp(r'\b(?:at|@)\s+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})', caseSensitive: false),
-    RegExp(r'\bto\s+(?:vpa\s+)?([A-Za-z0-9][\w&@\-\.\s\*/]{1,40})', caseSensitive: false),
-    RegExp(r'\btowards\s+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})', caseSensitive: false),
-    RegExp(r'\b(?:info|merchant)[:\s]+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})', caseSensitive: false),
-    RegExp(r'\b(?:bij|aan)\s+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})', caseSensitive: false),
+    RegExp(
+      r'\b(?:at|@)\s+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\bto\s+(?:vpa\s+)?([A-Za-z0-9][\w&@\-\.\s\*/]{1,40})',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\btowards\s+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\b(?:info|merchant)[:\s]+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\b(?:bij|aan)\s+([A-Za-z0-9][\w&\-\.\s\*/]{1,40})',
+      caseSensitive: false,
+    ),
   ];
 
   static final _merchantStop = RegExp(
@@ -74,58 +94,251 @@ class ExpenseParser {
 
   static const categoryKeywords = <String, List<String>>{
     'Groceries': [
-      'albert heijn', 'ah to go', 'jumbo', 'lidl', 'aldi', 'plus ', 'dirk', 'coop',
-      'spar', 'picnic', 'crisp', 'ekoplaza', 'tesco', 'sainsbury', 'walmart', 'costco',
-      'bigbasket', 'blinkit', 'zepto', 'dmart', 'reliance fresh', 'more supermarket',
-      'grofers', 'instamart', 'supermarket', 'grocery', 'groceries', 'kirana', 'carrefour',
+      'albert heijn',
+      'ah to go',
+      'jumbo',
+      'lidl',
+      'aldi',
+      'plus ',
+      'dirk',
+      'coop',
+      'spar',
+      'picnic',
+      'crisp',
+      'ekoplaza',
+      'tesco',
+      'sainsbury',
+      'walmart',
+      'costco',
+      'bigbasket',
+      'blinkit',
+      'zepto',
+      'dmart',
+      'reliance fresh',
+      'more supermarket',
+      'grofers',
+      'instamart',
+      'supermarket',
+      'grocery',
+      'groceries',
+      'kirana',
+      'carrefour',
     ],
     'Dining': [
-      'restaurant', 'cafe', 'café', 'coffee', 'starbucks', 'mcdonald', 'burger', 'kfc',
-      'domino', 'pizza', 'subway', 'swiggy', 'zomato', 'thuisbezorgd', 'uber eats',
-      'deliveroo', 'just eat', 'bakery', 'bar ', 'eatery', 'dhaba', 'food',
+      'restaurant',
+      'cafe',
+      'café',
+      'coffee',
+      'starbucks',
+      'mcdonald',
+      'burger',
+      'kfc',
+      'domino',
+      'pizza',
+      'subway',
+      'swiggy',
+      'zomato',
+      'thuisbezorgd',
+      'uber eats',
+      'deliveroo',
+      'just eat',
+      'bakery',
+      'bar ',
+      'eatery',
+      'dhaba',
+      'food',
     ],
     'Transport': [
-      'uber', 'ola', 'lyft', 'bolt', 'rapido', 'ns ', 'ns.nl', 'ov-chipkaart', 'gvb', 'ret ',
-      'htm', 'metro', 'railway', 'irctc', 'shell', 'bp ', 'esso', 'texaco', 'tinq', 'tango',
-      'indian oil', 'hpcl', 'bharat petroleum', 'fuel', 'petrol', 'parking', 'q-park',
-      'fastag', 'toll', 'taxi',
+      'uber',
+      'ola',
+      'lyft',
+      'bolt',
+      'rapido',
+      'ns ',
+      'ns.nl',
+      'ov-chipkaart',
+      'gvb',
+      'ret ',
+      'htm',
+      'metro',
+      'railway',
+      'irctc',
+      'shell',
+      'bp ',
+      'esso',
+      'texaco',
+      'tinq',
+      'tango',
+      'indian oil',
+      'hpcl',
+      'bharat petroleum',
+      'fuel',
+      'petrol',
+      'parking',
+      'q-park',
+      'fastag',
+      'toll',
+      'taxi',
     ],
     'Shopping': [
-      'amazon', 'bol.com', 'flipkart', 'myntra', 'ajio', 'zalando', 'h&m', 'zara',
-      'primark', 'hema', 'action', 'ikea', 'decathlon', 'mediamarkt', 'coolblue',
-      'croma', 'nykaa', 'kruidvat', 'etos', 'shop', 'store', 'mall',
+      'amazon',
+      'bol.com',
+      'flipkart',
+      'myntra',
+      'ajio',
+      'zalando',
+      'h&m',
+      'zara',
+      'primark',
+      'hema',
+      'action',
+      'ikea',
+      'decathlon',
+      'mediamarkt',
+      'coolblue',
+      'croma',
+      'nykaa',
+      'kruidvat',
+      'etos',
+      'shop',
+      'store',
+      'mall',
     ],
     'Bills & Utilities': [
-      'electricity', 'energy', 'vattenfall', 'eneco', 'essent', 'water', 'gas ', 'broadband',
-      'internet', 'ziggo', 'kpn', 'odido', 't-mobile', 'vodafone', 'airtel', 'jio', 'vi ',
-      'bsnl', 'recharge', 'postpaid', 'insurance', 'verzekering', 'lic ', 'rent', 'huur',
-      'gemeente', 'belasting', 'tax', 'bescom', 'tata power', 'adani',
+      'electricity',
+      'energy',
+      'vattenfall',
+      'eneco',
+      'essent',
+      'water',
+      'gas ',
+      'broadband',
+      'internet',
+      'ziggo',
+      'kpn',
+      'odido',
+      't-mobile',
+      'vodafone',
+      'airtel',
+      'jio',
+      'vi ',
+      'bsnl',
+      'recharge',
+      'postpaid',
+      'insurance',
+      'verzekering',
+      'lic ',
+      'rent',
+      'huur',
+      'gemeente',
+      'belasting',
+      'tax',
+      'bescom',
+      'tata power',
+      'adani',
     ],
     'Subscriptions': [
-      'netflix', 'spotify', 'prime video', 'amazon prime', 'disney', 'hotstar', 'youtube',
-      'apple.com', 'icloud', 'google play', 'google one', 'videoland', 'hbo', 'chatgpt',
-      'openai', 'claude', 'anthropic', 'microsoft', 'adobe', 'subscription', 'membership',
+      'netflix',
+      'spotify',
+      'prime video',
+      'amazon prime',
+      'disney',
+      'hotstar',
+      'youtube',
+      'apple.com',
+      'icloud',
+      'google play',
+      'google one',
+      'videoland',
+      'hbo',
+      'chatgpt',
+      'openai',
+      'claude',
+      'anthropic',
+      'microsoft',
+      'adobe',
+      'subscription',
+      'membership',
     ],
     'Health': [
-      'pharmacy', 'apotheek', 'chemist', 'medical', 'hospital', 'clinic', 'doctor',
-      'huisarts', 'tandarts', 'dentist', 'apollo', 'medplus', 'pharmeasy', '1mg', 'gym',
-      'basic-fit', 'fitness', 'cult.fit',
+      'pharmacy',
+      'apotheek',
+      'chemist',
+      'medical',
+      'hospital',
+      'clinic',
+      'doctor',
+      'huisarts',
+      'tandarts',
+      'dentist',
+      'apollo',
+      'medplus',
+      'pharmeasy',
+      '1mg',
+      'gym',
+      'basic-fit',
+      'fitness',
+      'cult.fit',
     ],
     'Kids & Education': [
-      'school', 'tuition', 'class', 'academy', 'kinderopvang', 'daycare', 'creche',
-      'toys', 'intertoys', 'books', 'course', 'udemy', 'byju', 'swimming', 'zwemles',
+      'school',
+      'tuition',
+      'class',
+      'academy',
+      'kinderopvang',
+      'daycare',
+      'creche',
+      'toys',
+      'intertoys',
+      'books',
+      'course',
+      'udemy',
+      'byju',
+      'swimming',
+      'zwemles',
     ],
     'Travel': [
-      'airline', 'airways', 'klm', 'transavia', 'ryanair', 'easyjet', 'indigo', 'air india',
-      'vistara', 'booking.com', 'airbnb', 'hotel', 'makemytrip', 'goibibo', 'expedia',
-      'agoda', 'oyo',
+      'airline',
+      'airways',
+      'klm',
+      'transavia',
+      'ryanair',
+      'easyjet',
+      'indigo',
+      'air india',
+      'vistara',
+      'booking.com',
+      'airbnb',
+      'hotel',
+      'makemytrip',
+      'goibibo',
+      'expedia',
+      'agoda',
+      'oyo',
     ],
     'Entertainment': [
-      'pathe', 'pathé', 'cinema', 'bookmyshow', 'pvr', 'inox', 'concert', 'ticketmaster',
-      'steam', 'playstation', 'xbox', 'nintendo',
+      'pathe',
+      'pathé',
+      'cinema',
+      'bookmyshow',
+      'pvr',
+      'inox',
+      'concert',
+      'ticketmaster',
+      'steam',
+      'playstation',
+      'xbox',
+      'nintendo',
     ],
     'Cash': ['atm', 'cash withdrawal', 'geldautomaat', 'withdrawn'],
-    'Transfers': ['transferred to', 'sent to', 'tikkie', 'paypal', 'wise', 'revolut'],
+    'Transfers': [
+      'transferred to',
+      'sent to',
+      'tikkie',
+      'paypal',
+      'wise',
+      'revolut',
+    ],
   };
 
   static String categorize(String text) {
@@ -176,8 +389,10 @@ class ExpenseParser {
         var name = m.group(1)!.replaceFirst(_merchantStop, '').trim();
         name = name.replaceAll(RegExp(r'\s+'), ' ');
         if (name.length < 2) continue;
-        if (RegExp(r'^(?:(?:your|you|the|a|an|card|account|a/c|acct|ac|xx\w*)\b|\d)', caseSensitive: false)
-            .hasMatch(name)) {
+        if (RegExp(
+          r'^(?:(?:your|you|the|a|an|card|account|a/c|acct|ac|xx\w*)\b|\d)',
+          caseSensitive: false,
+        ).hasMatch(name)) {
           continue;
         }
         if (RegExp(r'^\d+[-/]').hasMatch(name)) continue;
@@ -188,7 +403,11 @@ class ExpenseParser {
   }
 
   /// Returns a debit found in [text], or null if it isn't a spending message.
-  static ParsedExpense? parse(String text, {required DateTime receivedAt, String sender = ''}) {
+  static ParsedExpense? parse(
+    String text, {
+    required DateTime receivedAt,
+    String sender = '',
+  }) {
     final body = text.replaceAll('\n', ' ').trim();
     if (body.isEmpty) return null;
     if (_ignore.hasMatch(body)) return null;
@@ -205,7 +424,9 @@ class ExpenseParser {
     final merchant = extractMerchant(body) ?? _senderLabel(sender);
     final category = categorize('$merchant $body');
     final hash = sha1
-        .convert(utf8.encode('${receivedAt.millisecondsSinceEpoch ~/ 60000}|$body'))
+        .convert(
+          utf8.encode('${receivedAt.millisecondsSinceEpoch ~/ 60000}|$body'),
+        )
         .toString();
     return ParsedExpense(
       amount: amount,

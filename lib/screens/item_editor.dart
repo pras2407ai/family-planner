@@ -60,7 +60,10 @@ class _ItemEditorState extends State<ItemEditor> {
     if (d == null) return null;
     if (_allDay) return DateTime(d.year, d.month, d.day, 9);
     if (!mounted) return null;
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(init));
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(init),
+    );
     if (t == null) return null;
     return DateTime(d.year, d.month, d.day, t.hour, t.minute);
   }
@@ -108,9 +111,14 @@ class _ItemEditorState extends State<ItemEditor> {
     final others = app.others;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existing == null ? 'New ${_kind.label.toLowerCase()}' : 'Edit'),
+        title: Text(
+          widget.existing == null ? 'New ${_kind.label.toLowerCase()}' : 'Edit',
+        ),
         actions: [
-          TextButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text('Save'),
+          ),
         ],
       ),
       body: ListView(
@@ -118,7 +126,13 @@ class _ItemEditorState extends State<ItemEditor> {
         children: [
           SegmentedButton<ItemKind>(
             segments: ItemKind.values
-                .map((k) => ButtonSegment(value: k, label: Text(k.label), icon: Icon(kindIcon(k))))
+                .map(
+                  (k) => ButtonSegment(
+                    value: k,
+                    label: Text(k.label),
+                    icon: Icon(kindIcon(k)),
+                  ),
+                )
                 .toList(),
             selected: {_kind},
             onSelectionChanged: (s) => setState(() {
@@ -158,16 +172,20 @@ class _ItemEditorState extends State<ItemEditor> {
             contentPadding: EdgeInsets.zero,
             title: const Text('All day'),
             value: _allDay,
-            onChanged: (isAppt || _hasDate) ? (v) => setState(() => _allDay = v) : null,
+            onChanged: (isAppt || _hasDate)
+                ? (v) => setState(() => _allDay = v)
+                : null,
           ),
           if (isAppt || _hasDate)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule),
               title: Text(isAppt ? 'Starts' : 'Due'),
-              trailing: Text(_start == null
-                  ? 'Pick'
-                  : (_allDay ? fmtDay(_start!) : fmtDayTime(_start!))),
+              trailing: Text(
+                _start == null
+                    ? 'Pick'
+                    : (_allDay ? fmtDay(_start!) : fmtDayTime(_start!)),
+              ),
               onTap: () async {
                 final d = await _pick(_start);
                 if (d != null) {
@@ -176,7 +194,9 @@ class _ItemEditorState extends State<ItemEditor> {
                         ? _end!.difference(_start!)
                         : const Duration(hours: 1);
                     _start = d;
-                    _end = d.add(len.isNegative ? const Duration(hours: 1) : len);
+                    _end = d.add(
+                      len.isNegative ? const Duration(hours: 1) : len,
+                    );
                   });
                 }
               },
@@ -186,7 +206,11 @@ class _ItemEditorState extends State<ItemEditor> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule_outlined),
               title: const Text('Ends'),
-              trailing: Text(_end == null ? 'Pick' : (_allDay ? fmtDay(_end!) : fmtDayTime(_end!))),
+              trailing: Text(
+                _end == null
+                    ? 'Pick'
+                    : (_allDay ? fmtDay(_end!) : fmtDayTime(_end!)),
+              ),
               onTap: () async {
                 final d = await _pick(_end ?? _start);
                 if (d != null) setState(() => _end = d);
@@ -207,7 +231,10 @@ class _ItemEditorState extends State<ItemEditor> {
           TextField(
             controller: _notes,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Notes (optional)', border: OutlineInputBorder()),
+            decoration: const InputDecoration(
+              labelText: 'Notes (optional)',
+              border: OutlineInputBorder(),
+            ),
           ),
           const SizedBox(height: 16),
           Text('Invite', style: Theme.of(context).textTheme.titleSmall),
@@ -218,22 +245,30 @@ class _ItemEditorState extends State<ItemEditor> {
             Wrap(
               spacing: 8,
               children: others
-                  .map((p) => FilterChip(
-                        avatar: PersonAvatar(p.id, radius: 10),
-                        label: Text(p.displayName),
-                        selected: _invitees.contains(p.id),
-                        onSelected: (v) => setState(() => v ? _invitees.add(p.id) : _invitees.remove(p.id)),
-                      ))
+                  .map(
+                    (p) => FilterChip(
+                      avatar: PersonAvatar(p.id, radius: 10),
+                      label: Text(p.displayName),
+                      selected: _invitees.contains(p.id),
+                      onSelected: (v) => setState(
+                        () => v ? _invitees.add(p.id) : _invitees.remove(p.id),
+                      ),
+                    ),
+                  )
                   .toList(),
             ),
           const SizedBox(height: 4),
-          Text('Invited people can accept, decline or propose another time.',
-              style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            'Invited people can accept, decline or propose another time.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Private'),
-            subtitle: const Text('Only you and the people you invite can see it'),
+            subtitle: const Text(
+              'Only you and the people you invite can see it',
+            ),
             value: _private,
             onChanged: (v) => setState(() => _private = v),
           ),

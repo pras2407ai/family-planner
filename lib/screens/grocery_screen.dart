@@ -30,8 +30,11 @@ class _GroceryScreenState extends State<GroceryScreen> {
     for (final part in text.split(RegExp(r'[,\n]'))) {
       final p = part.trim();
       if (p.isEmpty) continue;
-      final q = RegExp(r'^(\d+\s*(?:x|kg|g|l|ml|pcs|pack|packs)?)\s+(.+)$', caseSensitive: false)
-              .firstMatch(p) ??
+      final q =
+          RegExp(
+            r'^(\d+\s*(?:x|kg|g|l|ml|pcs|pack|packs)?)\s+(.+)$',
+            caseSensitive: false,
+          ).firstMatch(p) ??
           RegExp(r'^(.+?)\s+x\s*(\d+)$', caseSensitive: false).firstMatch(p);
       String name = p;
       String? qty;
@@ -68,14 +71,19 @@ class _GroceryScreenState extends State<GroceryScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: groceryCategories
-                      .map((k) => ChoiceChip(
-                            label: Text(k),
-                            selected: k == cat,
-                            onSelected: (_) async {
-                              set(() => cat = k);
-                              await db.from('grocery_items').update({'category': k}).eq('id', g.id);
-                            },
-                          ))
+                      .map(
+                        (k) => ChoiceChip(
+                          label: Text(k),
+                          selected: k == cat,
+                          onSelected: (_) async {
+                            set(() => cat = k);
+                            await db
+                                .from('grocery_items')
+                                .update({'category': k})
+                                .eq('id', g.id);
+                          },
+                        ),
+                      )
                       .toList(),
                 ),
                 const SizedBox(height: 12),
@@ -104,8 +112,10 @@ class _GroceryScreenState extends State<GroceryScreen> {
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(32),
-            child: Text('Create or join a family on the Family tab to share a grocery list.',
-                textAlign: TextAlign.center),
+            child: Text(
+              'Create or join a family on the Family tab to share a grocery list.',
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       );
@@ -131,7 +141,10 @@ class _GroceryScreenState extends State<GroceryScreen> {
               decoration: InputDecoration(
                 hintText: 'Add items, e.g. "2 milk, eggs, bread"',
                 border: const OutlineInputBorder(),
-                suffixIcon: IconButton(icon: const Icon(Icons.add), onPressed: _add),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.add),
+                  onPressed: _add,
+                ),
               ),
               onSubmitted: (_) => _add(),
             ),
@@ -140,8 +153,10 @@ class _GroceryScreenState extends State<GroceryScreen> {
             child: StreamBuilder<List<GroceryItem>>(
               stream: _stream,
               builder: (context, snap) {
-                if (snap.hasError) return Center(child: Text('Could not load: ${snap.error}'));
-                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                if (snap.hasError)
+                  return Center(child: Text('Could not load: ${snap.error}'));
+                if (!snap.hasData)
+                  return const Center(child: CircularProgressIndicator());
                 final all = snap.data!;
                 final open = all.where((g) => !g.checked).toList();
                 final bought = all.where((g) => g.checked).toList();
@@ -149,36 +164,53 @@ class _GroceryScreenState extends State<GroceryScreen> {
                 for (final g in open) {
                   groups.putIfAbsent(g.category, () => []).add(g);
                 }
-                final cats = groceryCategories.where(groups.containsKey).toList()
-                  ..addAll(groups.keys.where((k) => !groceryCategories.contains(k)));
-                Widget tile(GroceryItem g) => CheckboxListTile(
-                      value: g.checked,
-                      onChanged: (_) => Repo.toggleGrocery(g),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(
-                        g.quantity == null ? g.name : '${g.name}  ·  ${g.quantity}',
-                        style: TextStyle(
-                          decoration: g.checked ? TextDecoration.lineThrough : null,
-                          color: g.checked ? Colors.grey : null,
+                final cats =
+                    groceryCategories.where(groups.containsKey).toList()
+                      ..addAll(
+                        groups.keys.where(
+                          (k) => !groceryCategories.contains(k),
                         ),
-                      ),
-                      secondary: GestureDetector(
-                        onTap: () => _edit(g),
-                        child: PersonAvatar(g.addedBy, radius: 12),
-                      ),
-                    );
+                      );
+                Widget tile(GroceryItem g) => CheckboxListTile(
+                  value: g.checked,
+                  onChanged: (_) => Repo.toggleGrocery(g),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    g.quantity == null ? g.name : '${g.name}  ·  ${g.quantity}',
+                    style: TextStyle(
+                      decoration: g.checked ? TextDecoration.lineThrough : null,
+                      color: g.checked ? Colors.grey : null,
+                    ),
+                  ),
+                  secondary: GestureDetector(
+                    onTap: () => _edit(g),
+                    child: PersonAvatar(g.addedBy, radius: 12),
+                  ),
+                );
                 if (all.isEmpty) {
-                  return const Center(child: Text('The list is empty. Add what the family needs.'));
+                  return const Center(
+                    child: Text(
+                      'The list is empty. Add what the family needs.',
+                    ),
+                  );
                 }
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
                     for (final c in cats) ...[
                       SectionHeader('$c (${groups[c]!.length})'),
-                      ...groups[c]!.map((g) => GestureDetector(onLongPress: () => _edit(g), child: tile(g))),
+                      ...groups[c]!.map(
+                        (g) => GestureDetector(
+                          onLongPress: () => _edit(g),
+                          child: tile(g),
+                        ),
+                      ),
                     ],
                     if (bought.isNotEmpty) ...[
-                      SectionHeader('In the basket (${bought.length})', color: Colors.grey),
+                      SectionHeader(
+                        'In the basket (${bought.length})',
+                        color: Colors.grey,
+                      ),
                       ...bought.map(tile),
                     ],
                   ],

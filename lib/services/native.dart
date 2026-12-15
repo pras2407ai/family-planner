@@ -10,14 +10,14 @@ class PhoneCalendar {
 
 class PhoneEvent {
   PhoneEvent(Map m)
-      : eventId = m['eventId'] as String,
-        calendarId = m['calendarId'] as String,
-        title = m['title'] as String?,
-        location = m['location'] as String?,
-        description = m['description'] as String?,
-        allDay = m['allDay'] as bool? ?? false,
-        start = _time(m['begin'] as int, m['allDay'] as bool? ?? false),
-        end = _time(m['end'] as int, m['allDay'] as bool? ?? false);
+    : eventId = m['eventId'] as String,
+      calendarId = m['calendarId'] as String,
+      title = m['title'] as String?,
+      location = m['location'] as String?,
+      description = m['description'] as String?,
+      allDay = m['allDay'] as bool? ?? false,
+      start = _time(m['begin'] as int, m['allDay'] as bool? ?? false),
+      end = _time(m['end'] as int, m['allDay'] as bool? ?? false);
 
   // All-day events are stored at UTC midnight; show them on that calendar day.
   static DateTime _time(int ms, bool allDay) {
@@ -37,9 +37,9 @@ class PhoneEvent {
 
 class PhoneSms {
   PhoneSms(Map m)
-      : address = m['address'] as String? ?? '',
-        body = m['body'] as String? ?? '',
-        date = m['date'] as int? ?? 0;
+    : address = m['address'] as String? ?? '',
+      body = m['body'] as String? ?? '',
+      date = m['date'] as int? ?? 0;
   final String address;
   final String body;
   final int date;
@@ -52,16 +52,28 @@ class NativeApi {
   static Future<String?> timezone() => _ch.invokeMethod<String>('timezone');
 
   static Future<List<PhoneCalendar>> calendars() async {
-    final r = await _ch.invokeMethod<List<dynamic>>('listCalendars') ?? const [];
+    final r =
+        await _ch.invokeMethod<List<dynamic>>('listCalendars') ?? const [];
     return r
         .map((e) => e as Map)
-        .map((m) => PhoneCalendar(m['id'] as String, m['name'] as String,
-            m['account'] as String? ?? '', m['readOnly'] as bool? ?? true))
+        .map(
+          (m) => PhoneCalendar(
+            m['id'] as String,
+            m['name'] as String,
+            m['account'] as String? ?? '',
+            m['readOnly'] as bool? ?? true,
+          ),
+        )
         .toList();
   }
 
-  static Future<List<PhoneEvent>> events(List<String> calendarIds, DateTime from, DateTime to) async {
-    final r = await _ch.invokeMethod<List<dynamic>>('events', {
+  static Future<List<PhoneEvent>> events(
+    List<String> calendarIds,
+    DateTime from,
+    DateTime to,
+  ) async {
+    final r =
+        await _ch.invokeMethod<List<dynamic>>('events', {
           'calendarIds': calendarIds,
           'from': from.millisecondsSinceEpoch,
           'to': to.millisecondsSinceEpoch,
@@ -88,13 +100,17 @@ class NativeApi {
       'description': description,
       'location': location,
       'begin': ms(start),
-      'end': allDay ? ms(DateTime(end.year, end.month, end.day + (end == start ? 1 : 0))) : ms(end),
+      'end': allDay
+          ? ms(DateTime(end.year, end.month, end.day + (end == start ? 1 : 0)))
+          : ms(end),
       'allDay': allDay,
     });
   }
 
   static Future<List<PhoneSms>> smsInbox(int sinceMs) async {
-    final r = await _ch.invokeMethod<List<dynamic>>('smsInbox', {'since': sinceMs}) ?? const [];
+    final r =
+        await _ch.invokeMethod<List<dynamic>>('smsInbox', {'since': sinceMs}) ??
+        const [];
     return r.map((e) => PhoneSms(e as Map)).toList();
   }
 }

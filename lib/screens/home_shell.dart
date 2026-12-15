@@ -69,13 +69,26 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
             destinations: [
-              const NavigationDestination(icon: Icon(Icons.today_outlined), label: 'Today'),
-              const NavigationDestination(icon: Icon(Icons.calendar_month_outlined), label: 'Calendar'),
-              const NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), label: 'Groceries'),
-              const NavigationDestination(icon: Icon(Icons.savings_outlined), label: 'Expenses'),
+              const NavigationDestination(
+                icon: Icon(Icons.today_outlined),
+                label: 'Today',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.calendar_month_outlined),
+                label: 'Calendar',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.shopping_cart_outlined),
+                label: 'Groceries',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.savings_outlined),
+                label: 'Expenses',
+              ),
               NavigationDestination(
                 icon: Badge(
-                  isLabelVisible: app.family == null || app.myInvites.isNotEmpty,
+                  isLabelVisible:
+                      app.family == null || app.myInvites.isNotEmpty,
                   child: const Icon(Icons.group_outlined),
                 ),
                 label: 'Family',

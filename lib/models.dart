@@ -1,4 +1,5 @@
-DateTime? _dt(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
+DateTime? _dt(dynamic v) =>
+    v == null ? null : DateTime.parse(v as String).toLocal();
 
 class Profile {
   Profile({required this.id, required this.displayName, required this.email});
@@ -7,12 +8,12 @@ class Profile {
   final String email;
 
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
-        id: m['id'] as String,
-        displayName: (m['display_name'] as String?)?.trim().isNotEmpty == true
-            ? m['display_name'] as String
-            : (m['email'] as String? ?? 'Someone'),
-        email: m['email'] as String? ?? '',
-      );
+    id: m['id'] as String,
+    displayName: (m['display_name'] as String?)?.trim().isNotEmpty == true
+        ? m['display_name'] as String
+        : (m['email'] as String? ?? 'Someone'),
+    email: m['email'] as String? ?? '',
+  );
 
   String get initials {
     final parts = displayName.trim().split(RegExp(r'\s+'));
@@ -28,10 +29,10 @@ class Family {
   final String inviteCode;
 
   factory Family.fromMap(Map<String, dynamic> m) => Family(
-        id: m['id'] as String,
-        name: m['name'] as String,
-        inviteCode: m['invite_code'] as String? ?? '',
-      );
+    id: m['id'] as String,
+    name: m['name'] as String,
+    inviteCode: m['invite_code'] as String? ?? '',
+  );
 }
 
 class FamilyInvite {
@@ -49,22 +50,22 @@ class FamilyInvite {
   final String? familyName;
 
   factory FamilyInvite.fromMap(Map<String, dynamic> m) => FamilyInvite(
-        id: m['id'] as String,
-        familyId: m['family_id'] as String,
-        email: m['email'] as String,
-        status: m['status'] as String,
-        familyName: (m['families'] as Map<String, dynamic>?)?['name'] as String?,
-      );
+    id: m['id'] as String,
+    familyId: m['family_id'] as String,
+    email: m['email'] as String,
+    status: m['status'] as String,
+    familyName: (m['families'] as Map<String, dynamic>?)?['name'] as String?,
+  );
 }
 
 enum ItemKind { appointment, reminder, todo }
 
 extension ItemKindX on ItemKind {
   String get label => switch (this) {
-        ItemKind.appointment => 'Appointment',
-        ItemKind.reminder => 'Reminder',
-        ItemKind.todo => 'To-do',
-      };
+    ItemKind.appointment => 'Appointment',
+    ItemKind.reminder => 'Reminder',
+    ItemKind.todo => 'To-do',
+  };
 }
 
 class Invitee {
@@ -82,12 +83,12 @@ class Invitee {
   final String? note;
 
   factory Invitee.fromMap(Map<String, dynamic> m) => Invitee(
-        userId: m['user_id'] as String,
-        response: m['response'] as String,
-        proposedStart: _dt(m['proposed_start']),
-        proposedEnd: _dt(m['proposed_end']),
-        note: m['note'] as String?,
-      );
+    userId: m['user_id'] as String,
+    response: m['response'] as String,
+    proposedStart: _dt(m['proposed_start']),
+    proposedEnd: _dt(m['proposed_end']),
+    note: m['note'] as String?,
+  );
 }
 
 class PlanItem {
@@ -124,32 +125,32 @@ class PlanItem {
   final List<Invitee> invitees;
 
   factory PlanItem.fromMap(Map<String, dynamic> m) => PlanItem(
-        id: m['id'] as String,
-        ownerId: m['owner_id'] as String,
-        kind: ItemKind.values.byName(m['kind'] as String),
-        title: m['title'] as String,
-        notes: m['notes'] as String?,
-        location: m['location'] as String?,
-        startsAt: _dt(m['starts_at']),
-        endsAt: _dt(m['ends_at']),
-        dueAt: _dt(m['due_at']),
-        allDay: m['all_day'] as bool? ?? false,
-        isPrivate: m['is_private'] as bool? ?? false,
-        status: m['status'] as String? ?? 'open',
-        completedAt: _dt(m['completed_at']),
-        invitees: ((m['item_invitees'] as List?) ?? const [])
-            .map((e) => Invitee.fromMap(e as Map<String, dynamic>))
-            .toList(),
-      );
+    id: m['id'] as String,
+    ownerId: m['owner_id'] as String,
+    kind: ItemKind.values.byName(m['kind'] as String),
+    title: m['title'] as String,
+    notes: m['notes'] as String?,
+    location: m['location'] as String?,
+    startsAt: _dt(m['starts_at']),
+    endsAt: _dt(m['ends_at']),
+    dueAt: _dt(m['due_at']),
+    allDay: m['all_day'] as bool? ?? false,
+    isPrivate: m['is_private'] as bool? ?? false,
+    status: m['status'] as String? ?? 'open',
+    completedAt: _dt(m['completed_at']),
+    invitees: ((m['item_invitees'] as List?) ?? const [])
+        .map((e) => Invitee.fromMap(e as Map<String, dynamic>))
+        .toList(),
+  );
 
   bool get isOpen => status == 'open';
 
   /// The moment this item is considered over: end of an appointment,
   /// or the due time of a reminder / to-do.
   DateTime? get deadline => switch (kind) {
-        ItemKind.appointment => endsAt ?? startsAt,
-        _ => dueAt ?? startsAt,
-      };
+    ItemKind.appointment => endsAt ?? startsAt,
+    _ => dueAt ?? startsAt,
+  };
 
   /// When it shows on the calendar.
   DateTime? get when => startsAt ?? dueAt;
@@ -161,7 +162,11 @@ class PlanItem {
     if (!isOpen || d == null) return false;
     final ref = now ?? DateTime.now();
     if (allDay) {
-      final endOfDay = DateTime(d.year, d.month, d.day).add(const Duration(days: 1));
+      final endOfDay = DateTime(
+        d.year,
+        d.month,
+        d.day,
+      ).add(const Duration(days: 1));
       return ref.isAfter(endOfDay);
     }
     return ref.isAfter(d);
@@ -194,14 +199,14 @@ class CalendarEventRow {
   final String calendarName;
 
   factory CalendarEventRow.fromMap(Map<String, dynamic> m) => CalendarEventRow(
-        userId: m['user_id'] as String,
-        title: m['title'] as String? ?? '',
-        startsAt: _dt(m['starts_at'])!,
-        endsAt: _dt(m['ends_at'])!,
-        allDay: m['all_day'] as bool? ?? false,
-        location: m['location'] as String?,
-        calendarName: m['calendar_name'] as String? ?? '',
-      );
+    userId: m['user_id'] as String,
+    title: m['title'] as String? ?? '',
+    startsAt: _dt(m['starts_at'])!,
+    endsAt: _dt(m['ends_at'])!,
+    allDay: m['all_day'] as bool? ?? false,
+    location: m['location'] as String?,
+    calendarName: m['calendar_name'] as String? ?? '',
+  );
 }
 
 class GroceryItem {
@@ -223,14 +228,14 @@ class GroceryItem {
   final DateTime createdAt;
 
   factory GroceryItem.fromMap(Map<String, dynamic> m) => GroceryItem(
-        id: m['id'] as String,
-        name: m['name'] as String,
-        quantity: m['quantity'] as String?,
-        category: m['category'] as String? ?? 'Other',
-        checked: m['checked'] as bool? ?? false,
-        addedBy: m['added_by'] as String,
-        createdAt: _dt(m['created_at'])!,
-      );
+    id: m['id'] as String,
+    name: m['name'] as String,
+    quantity: m['quantity'] as String?,
+    category: m['category'] as String? ?? 'Other',
+    checked: m['checked'] as bool? ?? false,
+    addedBy: m['added_by'] as String,
+    createdAt: _dt(m['created_at'])!,
+  );
 }
 
 class Expense {
@@ -256,14 +261,14 @@ class Expense {
   final String? rawText;
 
   factory Expense.fromMap(Map<String, dynamic> m) => Expense(
-        id: m['id'] as String,
-        userId: m['user_id'] as String,
-        amount: (m['amount'] as num).toDouble(),
-        currency: m['currency'] as String? ?? 'EUR',
-        merchant: m['merchant'] as String? ?? '',
-        category: m['category'] as String? ?? 'Other',
-        occurredAt: _dt(m['occurred_at'])!,
-        source: m['source'] as String? ?? 'manual',
-        rawText: m['raw_text'] as String?,
-      );
+    id: m['id'] as String,
+    userId: m['user_id'] as String,
+    amount: (m['amount'] as num).toDouble(),
+    currency: m['currency'] as String? ?? 'EUR',
+    merchant: m['merchant'] as String? ?? '',
+    category: m['category'] as String? ?? 'Other',
+    occurredAt: _dt(m['occurred_at'])!,
+    source: m['source'] as String? ?? 'manual',
+    rawText: m['raw_text'] as String?,
+  );
 }

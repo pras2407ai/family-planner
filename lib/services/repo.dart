@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config.dart';
 import '../models.dart';
 import 'expense_parser.dart';
 
@@ -21,8 +22,9 @@ class AppState extends ChangeNotifier {
   String nameOf(String userId) =>
       userId == uid ? 'You' : (members[userId]?.displayName ?? 'Family member');
 
-  Map<String, String> get nameMap =>
-      {for (final p in members.values) p.id: p.id == uid ? 'You' : p.displayName};
+  Map<String, String> get nameMap => {
+    for (final p in members.values) p.id: p.id == uid ? 'You' : p.displayName,
+  };
 
   List<Profile> get others => members.values.where((p) => p.id != uid).toList();
 
@@ -34,9 +36,17 @@ class AppState extends ChangeNotifier {
     try {
       final p = await db.from('profiles').select().eq('id', id).maybeSingle();
       me = p == null ? null : Profile.fromMap(p);
-      final fm = await db.from('family_members').select('family_id').eq('user_id', id).maybeSingle();
+      final fm = await db
+          .from('family_members')
+          .select('family_id')
+          .eq('user_id', id)
+          .maybeSingle();
       if (fm != null) {
-        final f = await db.from('families').select().eq('id', fm['family_id']).single();
+        final f = await db
+            .from('families')
+            .select()
+            .eq('id', fm['family_id'])
+            .single();
         family = Family.fromMap(f);
         final rows = await db
             .from('family_members')
@@ -94,7 +104,10 @@ class Repo {
   }
 
   static Future<void> respondInvite(String id, bool accept) async {
-    await db.rpc('respond_family_invite', params: {'p_invite': id, 'p_accept': accept});
+    await db.rpc(
+      'respond_family_invite',
+      params: {'p_invite': id, 'p_accept': accept},
+    );
     await app.refresh();
   }
 
@@ -146,16 +159,26 @@ class Repo {
   }
 
   static Future<PlanItem?> item(String id) async {
-    final r = await db.from('items').select(_itemSelect).eq('id', id).maybeSingle();
+    final r = await db
+        .from('items')
+        .select(_itemSelect)
+        .eq('id', id)
+        .maybeSingle();
     return r == null ? null : PlanItem.fromMap(r);
   }
 
   /// Live updates for items and responses; emits whenever anything changes.
   static Stream<void> itemChanges() {
     final a = db.from('items').stream(primaryKey: ['id']).map((_) {});
-    final b = db.from('item_invitees').stream(primaryKey: ['item_id', 'user_id']).map((_) {});
+    final b = db
+        .from('item_invitees')
+        .stream(primaryKey: ['item_id', 'user_id'])
+        .map((_) {});
     final c = StreamController<void>.broadcast();
-    final subs = [a.listen(c.add, onError: (_) {}), b.listen(c.add, onError: (_) {})];
+    final subs = [
+      a.listen(c.add, onError: (_) {}),
+      b.listen(c.add, onError: (_) {}),
+    ];
     c.onCancel = () {
       for (final s in subs) {
         s.cancel();
@@ -197,71 +220,109 @@ class Repo {
       await db.from('items').update(data).eq('id', id);
       itemId = id;
     }
-    final existing = await db.from('item_invitees').select('user_id').eq('item_id', itemId);
+    final existing = await db
+        .from('item_invitees')
+        .select('user_id')
+        .eq('item_id', itemId);
     final have = existing.map((e) => e['user_id'] as String).toSet();
     final toAdd = invitees.difference(have);
     final toRemove = have.difference(invitees);
     if (toAdd.isNotEmpty) {
-      await db.from('item_invitees').insert(
-          [for (final u in toAdd) {'item_id': itemId, 'user_id': u}]);
+      await db.from('item_invitees').insert([
+        for (final u in toAdd) {'item_id': itemId, 'user_id': u},
+      ]);
     }
     for (final u in toRemove) {
-      await db.from('item_invitees').delete().eq('item_id', itemId).eq('user_id', u);
+      await db
+          .from('item_invitees')
+          .delete()
+          .eq('item_id', itemId)
+          .eq('user_id', u);
     }
     // A changed time means everyone should look again.
     if (id != null) {
       await db
           .from('item_invitees')
-          .update({'response': 'pending', 'proposed_start': null, 'proposed_end': null})
+          .update({
+            'response': 'pending',
+            'proposed_start': null,
+            'proposed_end': null,
+          })
           .eq('item_id', itemId)
           .eq('response', 'proposed');
     }
     return itemId;
   }
 
-  static Future<void> setStatus(String id, String status) => db.from('items').update({
+  static Future<void> setStatus(String id, String status) => db
+      .from('items')
+      .update({
         'status': status,
-        'completed_at': status == 'open' ? null : DateTime.now().toUtc().toIso8601String(),
+        'completed_at': status == 'open'
+            ? null
+            : DateTime.now().toUtc().toIso8601String(),
         'completed_by': status == 'open' ? null : app.uid,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', id);
+      })
+      .eq('id', id);
 
-  static Future<void> deleteItem(String id) => db.from('items').delete().eq('id', id);
+  static Future<void> deleteItem(String id) =>
+      db.from('items').delete().eq('id', id);
 
-  static Future<void> respond(String itemId, String response,
-      {DateTime? proposedStart, DateTime? proposedEnd, String? note}) {
-    return db.from('item_invitees').update({
-      'response': response,
-      'proposed_start': proposedStart == null ? null : _iso(proposedStart),
-      'proposed_end': proposedEnd == null ? null : _iso(proposedEnd),
-      'note': note,
-      'responded_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('item_id', itemId).eq('user_id', app.uid!);
+  static Future<void> respond(
+    String itemId,
+    String response, {
+    DateTime? proposedStart,
+    DateTime? proposedEnd,
+    String? note,
+  }) {
+    return db
+        .from('item_invitees')
+        .update({
+          'response': response,
+          'proposed_start': proposedStart == null ? null : _iso(proposedStart),
+          'proposed_end': proposedEnd == null ? null : _iso(proposedEnd),
+          'note': note,
+          'responded_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('item_id', itemId)
+        .eq('user_id', app.uid!);
   }
 
   /// Owner takes a proposed time: move the item and mark that person accepted.
   static Future<void> acceptProposal(PlanItem item, Invitee inv) async {
     final isAppt = item.kind == ItemKind.appointment;
-    await db.from('items').update({
-      if (isAppt) 'starts_at': _iso(inv.proposedStart),
-      if (isAppt) 'ends_at': inv.proposedEnd == null ? null : _iso(inv.proposedEnd),
-      if (!isAppt) 'due_at': _iso(inv.proposedStart),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', item.id);
+    await db
+        .from('items')
+        .update({
+          if (isAppt) 'starts_at': _iso(inv.proposedStart),
+          if (isAppt)
+            'ends_at': inv.proposedEnd == null ? null : _iso(inv.proposedEnd),
+          if (!isAppt) 'due_at': _iso(inv.proposedStart),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', item.id);
     await db
         .from('item_invitees')
         .update({'response': 'pending'})
         .eq('item_id', item.id)
         .neq('user_id', inv.userId);
-    await db.from('item_invitees').update({
-      'response': 'accepted',
-      'proposed_start': null,
-      'proposed_end': null,
-    }).eq('item_id', item.id).eq('user_id', inv.userId);
+    await db
+        .from('item_invitees')
+        .update({
+          'response': 'accepted',
+          'proposed_start': null,
+          'proposed_end': null,
+        })
+        .eq('item_id', item.id)
+        .eq('user_id', inv.userId);
   }
 
   // ------------------------------------------------------------ calendar
-  static Future<List<CalendarEventRow>> familyEvents(DateTime from, DateTime to) async {
+  static Future<List<CalendarEventRow>> familyEvents(
+    DateTime from,
+    DateTime to,
+  ) async {
     final rows = await db
         .from('calendar_events')
         .select()
@@ -283,18 +344,21 @@ class Repo {
         .map((rows) => rows.map(GroceryItem.fromMap).toList());
   }
 
-  static Future<void> addGrocery(String name, {String? quantity, String? category}) =>
-      db.from('grocery_items').insert({
-        'family_id': app.family!.id,
-        'name': name,
-        'quantity': quantity,
-        'category': category ?? guessGroceryCategory(name),
-      });
+  static Future<void> addGrocery(
+    String name, {
+    String? quantity,
+    String? category,
+  }) => db.from('grocery_items').insert({
+    'family_id': app.family!.id,
+    'name': name,
+    'quantity': quantity,
+    'category': category ?? guessGroceryCategory(name),
+  });
 
-  static Future<void> toggleGrocery(GroceryItem g) => db.from('grocery_items').update({
-        'checked': !g.checked,
-        'checked_by': g.checked ? null : app.uid,
-      }).eq('id', g.id);
+  static Future<void> toggleGrocery(GroceryItem g) => db
+      .from('grocery_items')
+      .update({'checked': !g.checked, 'checked_by': g.checked ? null : app.uid})
+      .eq('id', g.id);
 
   static Future<void> deleteGrocery(String id) =>
       db.from('grocery_items').delete().eq('id', id);
@@ -317,7 +381,10 @@ class Repo {
     return rows.map(Expense.fromMap).toList();
   }
 
-  static Future<int> importParsed(List<ParsedExpense> list, String source) async {
+  static Future<int> importParsed(
+    List<ParsedExpense> list,
+    String source,
+  ) async {
     if (list.isEmpty) return 0;
     final rows = [
       for (final p in list)
@@ -330,7 +397,7 @@ class Repo {
           'source': source,
           'source_hash': p.hash,
           'raw_text': p.rawText,
-        }
+        },
     ];
     final inserted = await db
         .from('expenses')
@@ -361,48 +428,214 @@ class Repo {
     }
   }
 
-  static Future<void> deleteExpense(String id) => db.from('expenses').delete().eq('id', id);
+  static Future<void> deleteExpense(String id) =>
+      db.from('expenses').delete().eq('id', id);
+
+  // ------------------------------------------------------------ links
+  static Future<MyLinks> myLinks() async {
+    final r = await db.rpc('my_links');
+    return MyLinks.fromMap(Map<String, dynamic>.from(r as Map));
+  }
+
+  static Future<MyLinks> resetLinks() async {
+    final r = await db.rpc('reset_my_links');
+    return MyLinks.fromMap(Map<String, dynamic>.from(r as Map));
+  }
+
+  static Future<List<Map<String, dynamic>>> subscriptions() async =>
+      List<Map<String, dynamic>>.from(
+        await db.from('calendar_subscriptions').select().order('created_at'),
+      );
+
+  static Future<void> addSubscription(String name, String url) async {
+    await db.from('calendar_subscriptions').insert({
+      'name': name,
+      'url': url.trim(),
+    });
+    await importSubscriptions();
+  }
+
+  static Future<void> removeSubscription(String id) async {
+    await db
+        .from('calendar_events')
+        .delete()
+        .eq('user_id', app.uid!)
+        .like('source_id', 'sub:$id:%');
+    await db.from('calendar_subscriptions').delete().eq('id', id);
+  }
+
+  /// Asks the server to re-read this person's shared calendar links now.
+  static Future<void> importSubscriptions() async {
+    try {
+      await db.functions.invoke('calendar-import', body: const {});
+    } catch (_) {
+      // The server also refreshes every 30 minutes.
+    }
+  }
+}
+
+class MyLinks {
+  MyLinks(this.feedToken, this.ingestToken);
+  final String feedToken;
+  final String ingestToken;
+  factory MyLinks.fromMap(Map<String, dynamic> m) =>
+      MyLinks(m['feed_token'] as String, m['ingest_token'] as String);
+
+  static String get _host => Uri.parse(Config.supabaseUrl).host;
+  String get feedHttps =>
+      'https://$_host/functions/v1/calendar-feed?key=$feedToken';
+  String get feedWebcal =>
+      'webcal://$_host/functions/v1/calendar-feed?key=$feedToken';
+  String get ingestUrl =>
+      'https://$_host/functions/v1/ingest-expense?key=$ingestToken';
 }
 
 const groceryCategories = [
-  'Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Fish', 'Pantry', 'Frozen',
-  'Drinks', 'Snacks', 'Household', 'Baby & Kids', 'Personal care', 'Other',
+  'Produce',
+  'Dairy & Eggs',
+  'Bakery',
+  'Meat & Fish',
+  'Pantry',
+  'Frozen',
+  'Drinks',
+  'Snacks',
+  'Household',
+  'Baby & Kids',
+  'Personal care',
+  'Other',
 ];
 
 String guessGroceryCategory(String name) {
   final n = name.toLowerCase();
   bool has(List<String> ks) => ks.any(n.contains);
-  if (has(['apple', 'banana', 'tomato', 'onion', 'potato', 'lettuce', 'spinach', 'fruit',
-    'veg', 'carrot', 'cucumber', 'pepper', 'lemon', 'lime', 'garlic', 'ginger', 'berries',
-    'grape', 'orange', 'mango', 'avocado', 'coriander', 'chilli'])) {
+  if (has([
+    'apple',
+    'banana',
+    'tomato',
+    'onion',
+    'potato',
+    'lettuce',
+    'spinach',
+    'fruit',
+    'veg',
+    'carrot',
+    'cucumber',
+    'pepper',
+    'lemon',
+    'lime',
+    'garlic',
+    'ginger',
+    'berries',
+    'grape',
+    'orange',
+    'mango',
+    'avocado',
+    'coriander',
+    'chilli',
+  ])) {
     return 'Produce';
   }
-  if (has(['milk', 'cheese', 'yogurt', 'yoghurt', 'butter', 'egg', 'cream', 'paneer', 'curd',
-    'kwark', 'ghee'])) {
+  if (has([
+    'milk',
+    'cheese',
+    'yogurt',
+    'yoghurt',
+    'butter',
+    'egg',
+    'cream',
+    'paneer',
+    'curd',
+    'kwark',
+    'ghee',
+  ])) {
     return 'Dairy & Eggs';
   }
-  if (has(['bread', 'bun', 'croissant', 'bagel', 'roti', 'naan', 'tortilla', 'cake'])) {
+  if (has([
+    'bread',
+    'bun',
+    'croissant',
+    'bagel',
+    'roti',
+    'naan',
+    'tortilla',
+    'cake',
+  ])) {
     return 'Bakery';
   }
-  if (has(['chicken', 'beef', 'pork', 'fish', 'salmon', 'mince', 'lamb', 'prawn', 'shrimp',
-    'tuna', 'mutton'])) {
+  if (has([
+    'chicken',
+    'beef',
+    'pork',
+    'fish',
+    'salmon',
+    'mince',
+    'lamb',
+    'prawn',
+    'shrimp',
+    'tuna',
+    'mutton',
+  ])) {
     return 'Meat & Fish';
   }
-  if (has(['rice', 'pasta', 'flour', 'oil', 'sugar', 'salt', 'dal', 'lentil', 'bean', 'spice',
-    'sauce', 'atta', 'cereal', 'oats', 'honey', 'jam', 'tea', 'coffee'])) {
+  if (has([
+    'rice',
+    'pasta',
+    'flour',
+    'oil',
+    'sugar',
+    'salt',
+    'dal',
+    'lentil',
+    'bean',
+    'spice',
+    'sauce',
+    'atta',
+    'cereal',
+    'oats',
+    'honey',
+    'jam',
+    'tea',
+    'coffee',
+  ])) {
     return 'Pantry';
   }
   if (has(['frozen', 'ice cream', 'peas'])) return 'Frozen';
   if (has(['water', 'juice', 'soda', 'cola', 'beer', 'wine'])) return 'Drinks';
-  if (has(['chips', 'crisps', 'chocolate', 'biscuit', 'cookie', 'nuts', 'snack'])) {
+  if (has([
+    'chips',
+    'crisps',
+    'chocolate',
+    'biscuit',
+    'cookie',
+    'nuts',
+    'snack',
+  ])) {
     return 'Snacks';
   }
-  if (has(['soap', 'detergent', 'tissue', 'toilet', 'paper', 'bin bag', 'dish', 'cleaner',
-    'sponge', 'foil'])) {
+  if (has([
+    'soap',
+    'detergent',
+    'tissue',
+    'toilet',
+    'paper',
+    'bin bag',
+    'dish',
+    'cleaner',
+    'sponge',
+    'foil',
+  ])) {
     return 'Household';
   }
-  if (has(['diaper', 'nappy', 'luier', 'wipes', 'formula', 'baby'])) return 'Baby & Kids';
-  if (has(['shampoo', 'toothpaste', 'toothbrush', 'deodorant', 'razor', 'lotion'])) {
+  if (has(['diaper', 'nappy', 'luier', 'wipes', 'formula', 'baby']))
+    return 'Baby & Kids';
+  if (has([
+    'shampoo',
+    'toothpaste',
+    'toothbrush',
+    'deodorant',
+    'razor',
+    'lotion',
+  ])) {
     return 'Personal care';
   }
   return 'Other';

@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK and web app
 
 on:
   push:
@@ -7,6 +7,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -64,3 +68,28 @@ jobs:
           body: Install on Android by opening the APK on the phone.
           files: family-planner-*.apk
           make_latest: true
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Build web app
+        run: >
+          flutter build web --release
+          --base-href "${{ vars.WEB_BASE_HREF || '/family-planner/' }}"
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL || 'https://voodjnvdbcjbykwesbed.supabase.co' }}
+          --dart-define=SUPABASE_ANON_KEY=${{ vars.SUPABASE_ANON_KEY || 'sb_publishable_PeDEnCt7MaNW19oT1N8oKA_SCGK5X6i' }}
+      - run: cp build/web/index.html build/web/404.html && touch build/web/.nojekyll
+      - name: Publish to the gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: build/web
+          force_orphan: true

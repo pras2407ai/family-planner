@@ -6,8 +6,14 @@ import 'screens/item_detail.dart';
 import 'services/repo.dart';
 
 const personColors = [
-  Color(0xFF3F6CDF), Color(0xFFE0548C), Color(0xFF2E9E6B), Color(0xFFF08A24),
-  Color(0xFF8E5BD6), Color(0xFF15A3B8), Color(0xFFB5651D), Color(0xFF5D7083),
+  Color(0xFF3F6CDF),
+  Color(0xFFE0548C),
+  Color(0xFF2E9E6B),
+  Color(0xFFF08A24),
+  Color(0xFF8E5BD6),
+  Color(0xFF15A3B8),
+  Color(0xFFB5651D),
+  Color(0xFF5D7083),
 ];
 
 Color colorFor(String userId) {
@@ -38,10 +44,10 @@ String whenLabel(PlanItem i) {
 }
 
 IconData kindIcon(ItemKind k) => switch (k) {
-      ItemKind.appointment => Icons.event,
-      ItemKind.reminder => Icons.notifications_active_outlined,
-      ItemKind.todo => Icons.check_circle_outline,
-    };
+  ItemKind.appointment => Icons.event,
+  ItemKind.reminder => Icons.notifications_active_outlined,
+  ItemKind.todo => Icons.check_circle_outline,
+};
 
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar(this.userId, {super.key, this.radius = 14});
@@ -56,25 +62,29 @@ class PersonAvatar extends StatelessWidget {
       backgroundColor: colorFor(userId),
       child: Text(
         p?.initials ?? '?',
-        style: TextStyle(color: Colors.white, fontSize: radius * 0.8, fontWeight: FontWeight.w600),
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: radius * 0.8,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 }
 
 String responseLabel(String r) => switch (r) {
-      'accepted' => 'Accepted',
-      'declined' => 'Declined',
-      'proposed' => 'Proposed a new time',
-      _ => 'Waiting for reply',
-    };
+  'accepted' => 'Accepted',
+  'declined' => 'Declined',
+  'proposed' => 'Proposed a new time',
+  _ => 'Waiting for reply',
+};
 
 Color responseColor(String r) => switch (r) {
-      'accepted' => Colors.green,
-      'declined' => Colors.red,
-      'proposed' => Colors.orange,
-      _ => Colors.grey,
-    };
+  'accepted' => Colors.green,
+  'declined' => Colors.red,
+  'proposed' => Colors.orange,
+  _ => Colors.grey,
+};
 
 class ItemTile extends StatelessWidget {
   const ItemTile(this.item, {super.key, this.onChanged});
@@ -98,10 +108,14 @@ class ItemTile extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: pastDue ? BorderSide(color: scheme.error, width: 1.2) : BorderSide.none,
+        side: pastDue
+            ? BorderSide(color: scheme.error, width: 1.2)
+            : BorderSide.none,
       ),
       child: ListTile(
-        leading: (item.kind != ItemKind.appointment && (mine || myInv?.response == 'accepted'))
+        leading:
+            (item.kind != ItemKind.appointment &&
+                (mine || myInv?.response == 'accepted'))
             ? Checkbox(
                 value: done,
                 onChanged: (_) async {
@@ -128,15 +142,19 @@ class ItemTile extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
               )
             : (myInv != null && myInv.response == 'pending'
-                ? const Chip(
-                    label: Text('Reply'),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                  )
-                : (done ? Text(item.status == 'closed' ? 'Closed' : 'Done') : null)),
+                  ? const Chip(
+                      label: Text('Reply'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                    )
+                  : (done
+                        ? Text(item.status == 'closed' ? 'Closed' : 'Done')
+                        : null)),
         onTap: () async {
           await Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => ItemDetailScreen(itemId: item.id)),
+            MaterialPageRoute(
+              builder: (_) => ItemDetailScreen(itemId: item.id),
+            ),
           );
           onChanged?.call();
         },
@@ -153,22 +171,22 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                text.toUpperCase(),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: color ?? Theme.of(context).colorScheme.primary,
-                      letterSpacing: 0.8,
-                    ),
-              ),
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            text.toUpperCase(),
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: color ?? Theme.of(context).colorScheme.primary,
+              letterSpacing: 0.8,
             ),
-            if (trailing != null) trailing!,
-          ],
+          ),
         ),
-      );
+        if (trailing != null) trailing!,
+      ],
+    ),
+  );
 }
 
 void showError(BuildContext context, Object e) {

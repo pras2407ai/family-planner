@@ -71,7 +71,8 @@ Map<String, double> _sumBy(Iterable<Expense> xs, String Function(Expense) key) {
   for (final e in xs) {
     out[key(e)] = (out[key(e)] ?? 0) + e.amount;
   }
-  final sorted = out.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  final sorted = out.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
   return Map.fromEntries(sorted);
 }
 
@@ -83,7 +84,9 @@ List<Subscription> detectSubscriptions(List<Expense> history, DateTime month) {
   final byMerchant = <String, List<Expense>>{};
   for (final e in history) {
     if (e.merchant.isEmpty || e.merchant == 'Unknown') continue;
-    if (e.category == 'Groceries' || e.category == 'Dining' || e.category == 'Transport') {
+    if (e.category == 'Groceries' ||
+        e.category == 'Dining' ||
+        e.category == 'Transport') {
       continue;
     }
     byMerchant.putIfAbsent(_norm(e.merchant), () => []).add(e);
@@ -99,7 +102,8 @@ List<Subscription> detectSubscriptions(List<Expense> history, DateTime month) {
         months.add('${e.occurredAt.year}-${e.occurredAt.month}');
       }
     }
-    if (months.length >= 2) subs.add(Subscription(current.first.merchant, ref, months.length));
+    if (months.length >= 2)
+      subs.add(Subscription(current.first.merchant, ref, months.length));
   }
   subs.sort((a, b) => b.amount.compareTo(a.amount));
   return subs;
@@ -132,13 +136,18 @@ MonthlySummary summarize({
   }
   final currency = counts.isEmpty
       ? 'EUR'
-      : (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+      : (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+            .first
+            .key;
   final same = expenses.where((e) => e.currency == currency).toList();
 
   final cur = same.where((e) => _inMonth(e.occurredAt, month)).toList();
-  final prev = same.where((e) => _inMonth(e.occurredAt, prevMonth(month))).toList();
-  final otherCurrency =
-      expenses.where((e) => e.currency != currency && _inMonth(e.occurredAt, month)).length;
+  final prev = same
+      .where((e) => _inMonth(e.occurredAt, prevMonth(month)))
+      .toList();
+  final otherCurrency = expenses
+      .where((e) => e.currency != currency && _inMonth(e.occurredAt, month))
+      .length;
 
   final total = cur.fold<double>(0, (s, e) => s + e.amount);
   final prevTotal = prev.fold<double>(0, (s, e) => s + e.amount);
@@ -165,22 +174,32 @@ MonthlySummary summarize({
   final recs = <String>[];
 
   if (cur.isEmpty) {
-    recs.add('No expenses recorded this month yet. Turn on message scanning on the '
-        'Expenses tab, or add expenses by hand.');
+    recs.add(
+      'No expenses recorded this month yet. Turn on message scanning on the '
+      'Expenses tab, or add expenses by hand.',
+    );
   } else {
     if (isCurrentMonth) {
-      final daysInMonth = nextMonth(month).subtract(const Duration(days: 1)).day;
+      final daysInMonth = nextMonth(month)
+          .subtract(const Duration(days: 1))
+          .day;
       final projected = daily * daysInMonth;
       if (prevTotal > 0 && projected > prevTotal * 1.1) {
-        recs.add('At this pace you will spend about ${money(projected, currency)} this month, '
-            '${((projected / prevTotal - 1) * 100).round()}% more than last month.');
+        recs.add(
+          'At this pace you will spend about ${money(projected, currency)} this month, '
+          '${((projected / prevTotal - 1) * 100).round()}% more than last month.',
+        );
       }
     }
-    final change = prevTotal <= 0 ? null : (total - prevTotal) / prevTotal * 100;
+    final change = prevTotal <= 0
+        ? null
+        : (total - prevTotal) / prevTotal * 100;
     if (!isCurrentMonth && change != null && change > 10) {
       recs.add('Spending rose ${change.round()}% compared with last month.');
     } else if (!isCurrentMonth && change != null && change < -10) {
-      recs.add('Nice work: spending fell ${(-change).round()}% compared with last month.');
+      recs.add(
+        'Nice work: spending fell ${(-change).round()}% compared with last month.',
+      );
     }
 
     // Biggest category jump.
@@ -194,52 +213,70 @@ MonthlySummary summarize({
       }
     });
     if (jumpCat != null && jump > total * 0.05) {
-      recs.add('$jumpCat went up by ${money(jump, currency)} versus last month. '
-          'Worth a look at what changed.');
+      recs.add(
+        '$jumpCat went up by ${money(jump, currency)} versus last month. '
+        'Worth a look at what changed.',
+      );
     }
 
     final dining = byCat['Dining'] ?? 0;
     final groceries = byCat['Groceries'] ?? 0;
     if (total > 0 && dining / total > 0.15) {
-      recs.add('Eating out and takeaway were ${(dining / total * 100).round()}% of spending. '
-          'Planning a few more home meals on the grocery list could cut this.');
+      recs.add(
+        'Eating out and takeaway were ${(dining / total * 100).round()}% of spending. '
+        'Planning a few more home meals on the grocery list could cut this.',
+      );
     } else if (groceries > 0 && dining > groceries) {
       recs.add('You spent more on eating out than on groceries this month.');
     }
 
-    final small = cur.where((e) => e.amount < (currency == 'INR' ? 300 : 10)).toList();
+    final small = cur
+        .where((e) => e.amount < (currency == 'INR' ? 300 : 10))
+        .toList();
     if (small.length >= 15) {
       final s = small.fold<double>(0, (a, e) => a + e.amount);
-      recs.add('${small.length} small purchases added up to ${money(s, currency)}.');
+      recs.add(
+        '${small.length} small purchases added up to ${money(s, currency)}.',
+      );
     }
 
     if (subs.isNotEmpty) {
       final s = subs.fold<double>(0, (a, e) => a + e.amount);
-      recs.add('${subs.length} recurring charge${subs.length == 1 ? '' : 's'} '
-          '(${subs.take(3).map((e) => e.merchant).join(', ')}) cost ${money(s, currency)} a month. '
-          'Cancel any you no longer use.');
+      recs.add(
+        '${subs.length} recurring charge${subs.length == 1 ? '' : 's'} '
+        '(${subs.take(3).map((e) => e.merchant).join(', ')}) cost ${money(s, currency)} a month. '
+        'Cancel any you no longer use.',
+      );
     }
 
     final cash = byCat['Cash'] ?? 0;
     if (total > 0 && cash / total > 0.2) {
-      recs.add('${(cash / total * 100).round()}% went to cash withdrawals, which the app '
-          'cannot break down. Log big cash spends by hand to keep the picture complete.');
+      recs.add(
+        '${(cash / total * 100).round()}% went to cash withdrawals, which the app '
+        'cannot break down. Log big cash spends by hand to keep the picture complete.',
+      );
     }
 
     final other = byCat['Other'] ?? 0;
     if (total > 0 && other / total > 0.3) {
-      recs.add('${(other / total * 100).round()}% of spending is uncategorised. Tap those '
-          'expenses to set a category and the breakdown gets sharper.');
+      recs.add(
+        '${(other / total * 100).round()}% of spending is uncategorised. Tap those '
+        'expenses to set a category and the breakdown gets sharper.',
+      );
     }
   }
 
   if (stats.pastDue > 0) {
-    recs.add('${stats.pastDue} item${stats.pastDue == 1 ? ' is' : 's are'} past due. '
-        'Close, complete or reschedule them so the family list stays accurate.');
+    recs.add(
+      '${stats.pastDue} item${stats.pastDue == 1 ? ' is' : 's are'} past due. '
+      'Close, complete or reschedule them so the family list stays accurate.',
+    );
   }
   if (stats.openGroceries >= 15) {
-    recs.add('The grocery list has ${stats.openGroceries} open items. One bigger shop '
-        'usually costs less than several small top-ups.');
+    recs.add(
+      'The grocery list has ${stats.openGroceries} open items. One bigger shop '
+      'usually costs less than several small top-ups.',
+    );
   }
 
   return MonthlySummary(

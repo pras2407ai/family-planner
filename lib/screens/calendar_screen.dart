@@ -10,17 +10,17 @@ import 'item_editor.dart';
 /// One entry on the family calendar: a planner item or a phone-calendar event.
 class _Entry {
   _Entry.item(PlanItem this.item)
-      : event = null,
-        userId = item.ownerId,
-        start = item.when!,
-        end = item.endsAt ?? item.when!,
-        allDay = item.allDay;
+    : event = null,
+      userId = item.ownerId,
+      start = item.when!,
+      end = item.endsAt ?? item.when!,
+      allDay = item.allDay;
   _Entry.event(CalendarEventRow this.event)
-      : item = null,
-        userId = event.userId,
-        start = event.startsAt,
-        end = event.endsAt,
-        allDay = event.allDay;
+    : item = null,
+      userId = event.userId,
+      start = event.startsAt,
+      end = event.endsAt,
+      allDay = event.allDay;
   final PlanItem? item;
   final CalendarEventRow? event;
   final String userId;
@@ -64,7 +64,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
       void add(_Entry e) {
         // Multi-day entries show on each day they cover.
         var d = _key(e.start);
-        final last = _key(e.allDay ? e.end.subtract(const Duration(minutes: 1)) : e.end);
+        final last = _key(
+          e.allDay ? e.end.subtract(const Duration(minutes: 1)) : e.end,
+        );
         var guard = 0;
         do {
           _byDay.putIfAbsent(d, () => []).add(e);
@@ -81,7 +83,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
         add(_Entry.event(e));
       }
       for (final l in _byDay.values) {
-        l.sort((a, b) => a.allDay != b.allDay ? (a.allDay ? -1 : 1) : a.start.compareTo(b.start));
+        l.sort(
+          (a, b) => a.allDay != b.allDay
+              ? (a.allDay ? -1 : 1)
+              : a.start.compareTo(b.start),
+        );
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -90,8 +96,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  List<_Entry> _entries(DateTime day) =>
-      (_byDay[_key(day)] ?? const []).where((e) => !_hidden.contains(e.userId)).toList();
+  List<_Entry> _entries(DateTime day) => (_byDay[_key(day)] ?? const [])
+      .where((e) => !_hidden.contains(e.userId))
+      .toList();
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +111,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
           IconButton(
             tooltip: 'Sync my phone calendar',
             icon: _loading
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.sync),
             onPressed: _loading ? null : () => _load(syncPhone: true),
           ),
@@ -112,8 +123,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          await Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => ItemEditor(initialDay: _selected)));
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ItemEditor(initialDay: _selected),
+            ),
+          );
           _load();
         },
         child: const Icon(Icons.add),
@@ -127,15 +141,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: members
-                    .map((p) => Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FilterChip(
-                            avatar: PersonAvatar(p.id, radius: 10),
-                            label: Text(p.id == app.uid ? 'Me' : p.displayName),
-                            selected: !_hidden.contains(p.id),
-                            onSelected: (v) => setState(() => v ? _hidden.remove(p.id) : _hidden.add(p.id)),
+                    .map(
+                      (p) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FilterChip(
+                          avatar: PersonAvatar(p.id, radius: 10),
+                          label: Text(p.id == app.uid ? 'Me' : p.displayName),
+                          selected: !_hidden.contains(p.id),
+                          onSelected: (v) => setState(
+                            () => v ? _hidden.remove(p.id) : _hidden.add(p.id),
                           ),
-                        ))
+                        ),
+                      ),
+                    )
                     .toList(),
               ),
             ),
@@ -165,12 +183,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: people
-                        .map((u) => Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 1),
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(color: colorFor(u), shape: BoxShape.circle),
-                            ))
+                        .map(
+                          (u) => Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: colorFor(u),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        )
                         .toList(),
                   ),
                 );
@@ -184,18 +207,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 88),
                     children: dayEntries.map((e) {
-                      if (e.item != null) return ItemTile(e.item!, onChanged: _load);
+                      if (e.item != null)
+                        return ItemTile(e.item!, onChanged: _load);
                       final ev = e.event!;
                       return Card(
-                        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
                         child: ListTile(
                           leading: PersonAvatar(ev.userId),
                           title: Text(ev.title.isEmpty ? 'Busy' : ev.title),
-                          subtitle: Text([
-                            ev.allDay ? 'All day' : '${fmtTime(ev.startsAt)} – ${fmtTime(ev.endsAt)}',
-                            app.nameOf(ev.userId),
-                            if (ev.location != null && ev.location!.isNotEmpty) ev.location!,
-                          ].join(' · ')),
+                          subtitle: Text(
+                            [
+                              ev.allDay
+                                  ? 'All day'
+                                  : '${fmtTime(ev.startsAt)} – ${fmtTime(ev.endsAt)}',
+                              app.nameOf(ev.userId),
+                              if (ev.location != null &&
+                                  ev.location!.isNotEmpty)
+                                ev.location!,
+                            ].join(' · '),
+                          ),
                           trailing: const Tooltip(
                             message: 'From phone calendar',
                             child: Icon(Icons.phone_android, size: 18),

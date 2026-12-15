@@ -35,7 +35,11 @@ class CalendarSync {
     await p.setStringList(_prefKey, ids.toList());
     await p.setBool(_enabledKey, enabled);
     if (!enabled || ids.isEmpty) {
-      await db.from('calendar_events').delete().eq('user_id', app.uid!);
+      await db
+          .from('calendar_events')
+          .delete()
+          .eq('user_id', app.uid!)
+          .not('source_id', 'like', 'sub:%');
     }
   }
 
@@ -64,14 +68,18 @@ class CalendarSync {
     final to = DateTime.now().add(const Duration(days: 90));
     final cals = {for (final c in await calendars()) c.id: c};
     final rows = <Map<String, dynamic>>[];
-    final events =
-        await NativeApi.events(ids.where(cals.containsKey).toList(), from, to);
+    final events = await NativeApi.events(
+      ids.where(cals.containsKey).toList(),
+      from,
+      to,
+    );
     for (final e in events) {
       // Skip copies of our own planner items so they don't show twice.
       if ((e.description ?? '').contains('[Family Planner]')) continue;
       rows.add({
         'user_id': uid,
-        'source_id': '${e.calendarId}:${e.eventId}:${e.start.millisecondsSinceEpoch}',
+        'source_id':
+            '${e.calendarId}:${e.eventId}:${e.start.millisecondsSinceEpoch}',
         'calendar_name': cals[e.calendarId]?.name ?? '',
         'title': (e.title ?? '').isEmpty ? 'Busy' : e.title,
         'location': e.location,
@@ -86,9 +94,12 @@ class CalendarSync {
         .from('calendar_events')
         .delete()
         .eq('user_id', uid)
+        .not('source_id', 'like', 'sub:%')
         .gte('ends_at', from.toUtc().toIso8601String());
     for (var i = 0; i < rows.length; i += 200) {
-      await db.from('calendar_events').upsert(
+      await db
+          .from('calendar_events')
+          .upsert(
             rows.sublist(i, i + 200 > rows.length ? rows.length : i + 200),
             onConflict: 'user_id,source_id',
           );
