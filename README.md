@@ -26,7 +26,8 @@ grocery list and spending in one place.
 GitHub Actions builds a signed APK on every push to `main`
 (`.github/workflows/build-apk.yml`). It needs:
 
-- Repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the publishable key)
+- Optional repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (defaults point at the
+  Family Planner Supabase project; the publishable key is safe to ship in an app)
 - Secrets `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` (keep the same key so
   updates install over the old app)
 
