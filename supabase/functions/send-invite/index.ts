@@ -70,6 +70,10 @@ Deno.serve(async (req) => {
       textContent: text,
     }),
   });
+  if (res.status === 401 || res.status === 403) {
+    return json({ error: "Invite saved, but the Brevo key was refused (expired, or IP blocking is on). " +
+      "Make a new key in Brevo and update BREVO_API_KEY in Supabase." }, 502);
+  }
   if (!res.ok) {
     const detail = await res.text();
     return json({ error: `Invite saved, but the email failed: ${detail.slice(0, 200)}` }, 502);
