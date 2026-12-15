@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final t = DateTime(2026, 12, 10, 14, 30);
-  ParsedExpense? p(String s) => ExpenseParser.parse(s, receivedAt: t, sender: 'AD-HDFCBK');
+  ParsedExpense? p(String s) =>
+      ExpenseParser.parse(s, receivedAt: t, sender: 'AD-HDFCBK');
 
   group('debits are found', () {
     test('Indian card spend', () {
-      final e = p('Rs.1,250.00 spent on HDFC Bank Card x1234 at AMAZON PAY on 10-12-26. Avl bal Rs 5000');
+      final e = p(
+        'Rs.1,250.00 spent on HDFC Bank Card x1234 at AMAZON PAY on 10-12-26. Avl bal Rs 5000',
+      );
       expect(e, isNotNull);
       expect(e!.amount, 1250.0);
       expect(e.currency, 'INR');
@@ -16,14 +19,18 @@ void main() {
     });
 
     test('UPI debit to VPA', () {
-      final e = p('Sent Rs.450.00 From HDFC Bank A/C x1234 To SWIGGY On 10/12/26 Ref 1234567');
+      final e = p(
+        'Sent Rs.450.00 From HDFC Bank A/C x1234 To SWIGGY On 10/12/26 Ref 1234567',
+      );
       expect(e!.amount, 450);
       expect(e.merchant, 'SWIGGY');
       expect(e.category, 'Dining');
     });
 
     test('INR debited with A/c wording', () {
-      final e = p('INR 2,000.00 debited from A/c XX1234 on 10-Dec-26 towards BigBasket. UPI Ref 9988');
+      final e = p(
+        'INR 2,000.00 debited from A/c XX1234 on 10-Dec-26 towards BigBasket. UPI Ref 9988',
+      );
       expect(e!.amount, 2000);
       expect(e.category, 'Groceries');
     });

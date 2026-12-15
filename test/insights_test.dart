@@ -2,16 +2,22 @@ import 'package:family_planner/models.dart';
 import 'package:family_planner/services/insights.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Expense e(double amt, String cat, DateTime d, {String merchant = 'Shop', String user = 'a'}) => Expense(
-      id: '${d.millisecondsSinceEpoch}$amt$merchant',
-      userId: user,
-      amount: amt,
-      currency: 'EUR',
-      merchant: merchant,
-      category: cat,
-      occurredAt: d,
-      source: 'sms',
-    );
+Expense e(
+  double amt,
+  String cat,
+  DateTime d, {
+  String merchant = 'Shop',
+  String user = 'a',
+}) => Expense(
+  id: '${d.millisecondsSinceEpoch}$amt$merchant',
+  userId: user,
+  amount: amt,
+  currency: 'EUR',
+  merchant: merchant,
+  category: cat,
+  occurredAt: d,
+  source: 'sms',
+);
 
 void main() {
   final nov = DateTime(2026, 11);
@@ -43,21 +49,48 @@ void main() {
   });
 
   test('past due shows up in recommendations, empty month nudges scanning', () {
-    final s = summarize(expenses: [], month: nov, stats: const PlannerStats(pastDue: 2));
+    final s = summarize(
+      expenses: [],
+      month: nov,
+      stats: const PlannerStats(pastDue: 2),
+    );
     expect(s.total, 0);
     expect(s.recommendations.first, contains('No expenses'));
-    expect(s.recommendations.any((r) => r.contains('2 items are past due')), isTrue);
+    expect(
+      s.recommendations.any((r) => r.contains('2 items are past due')),
+      isTrue,
+    );
   });
 
   test('past due rule', () {
     final now = DateTime(2026, 12, 10, 12);
-    PlanItem item({DateTime? due, String status = 'open', bool allDay = false}) => PlanItem(
-        id: '1', ownerId: 'a', kind: ItemKind.todo, title: 'x', dueAt: due, status: status, allDay: allDay);
+    PlanItem item({
+      DateTime? due,
+      String status = 'open',
+      bool allDay = false,
+    }) => PlanItem(
+      id: '1',
+      ownerId: 'a',
+      kind: ItemKind.todo,
+      title: 'x',
+      dueAt: due,
+      status: status,
+      allDay: allDay,
+    );
     expect(item(due: DateTime(2026, 12, 10, 9)).isPastDue(now), isTrue);
-    expect(item(due: DateTime(2026, 12, 10, 9), status: 'completed').isPastDue(now), isFalse);
+    expect(
+      item(due: DateTime(2026, 12, 10, 9), status: 'completed').isPastDue(now),
+      isFalse,
+    );
     expect(item(due: DateTime(2026, 12, 10, 18)).isPastDue(now), isFalse);
-    expect(item(due: DateTime(2026, 12, 10), allDay: true).isPastDue(now), isFalse);
-    expect(item(due: DateTime(2026, 12, 9), allDay: true).isPastDue(now), isTrue);
+    expect(
+      item(due: DateTime(2026, 12, 10), allDay: true).isPastDue(now),
+      isFalse,
+    );
+    expect(
+      item(due: DateTime(2026, 12, 9), allDay: true).isPastDue(now),
+      isTrue,
+    );
     expect(item().isPastDue(now), isFalse);
   });
 }

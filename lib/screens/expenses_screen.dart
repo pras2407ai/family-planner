@@ -10,6 +10,7 @@ import '../services/repo.dart';
 import '../widgets.dart';
 import 'dashboard_screen.dart';
 import 'links_screen.dart';
+import 'statement_import_screen.dart';
 
 final expenseCategories = [...ExpenseParser.categoryKeywords.keys, 'Other'];
 
@@ -306,6 +307,21 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       appBar: AppBar(
         title: const Text('Expenses'),
         actions: [
+          IconButton(
+            tooltip: 'Upload bank statement (CSV or PDF)',
+            icon: const Icon(Icons.upload_file),
+            onPressed: () async {
+              final n = await pickAndImportStatement(context);
+              if (n == null || !mounted) return;
+              toast(
+                context,
+                n == 0
+                    ? 'Nothing new: those payments were already added.'
+                    : 'Added $n expenses from the statement.',
+              );
+              _load();
+            },
+          ),
           IconButton(
             tooltip: 'Message tracking settings',
             icon: const Icon(Icons.tune),

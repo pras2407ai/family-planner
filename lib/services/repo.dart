@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config.dart';
 import '../models.dart';
 import 'expense_parser.dart';
+import 'statement_parser.dart';
 
 SupabaseClient get db => Supabase.instance.client;
 
@@ -448,6 +450,54 @@ class Repo {
         .upsert(rows, onConflict: 'user_id,source_hash', ignoreDuplicates: true)
         .select('id');
     return inserted.length;
+  }
+
+  /// Sends a statement PDF to the server, which returns its text lines.
+  static Future<StatementResult> readStatementPdf(Uint8List bytes) async {
+    try {
+      final r = await db.functions.invoke(
+        'parse-statement',
+        body: {'pdf': base64Encode(bytes)},
+      );
+      final lines = (r.data as Map)['lines'] as List;
+      return StatementParser.parsePdfLines(lines);
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw Exception(
+        d is Map && d['error'] != null ? d['error'] : 'Could not read the PDF.',
+      );
+    }
+  }
+
+  /// Saves the chosen statement rows. Rows already imported are skipped.
+  static Future<int> importStatement(List<StatementRow> rows) async {
+    if (rows.isEmpty) return 0;
+    var added = 0;
+    for (var i = 0; i < rows.length; i += 200) {
+      final chunk = rows.skip(i).take(200);
+      final inserted = await db
+          .from('expenses')
+          .upsert(
+            [
+              for (final r in chunk)
+                {
+                  'amount': r.amount,
+                  'currency': r.currency,
+                  'merchant': r.merchant,
+                  'category': r.category,
+                  'occurred_at': _iso(r.date),
+                  'source': 'manual',
+                  'source_hash': r.hash,
+                  'raw_text': 'Bank statement: ${r.description}',
+                },
+            ],
+            onConflict: 'user_id,source_hash',
+            ignoreDuplicates: true,
+          )
+          .select('id');
+      added += inserted.length;
+    }
+    return added;
   }
 
   static Future<void> saveExpense({
