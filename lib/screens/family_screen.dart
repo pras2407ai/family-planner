@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config.dart';
 
 import '../models.dart';
 import '../services/calendar_sync.dart';
@@ -8,6 +11,18 @@ import '../services/native.dart';
 import '../services/repo.dart';
 import '../widgets.dart';
 import 'links_screen.dart';
+
+String _encodeQuery(Map<String, String> p) =>
+    p.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&');
+
+String inviteMessage(Family fam) =>
+    'Join our family "${fam.name}" in Family Planner so we can share calendars, '
+    'to-dos, the grocery list and expenses.\n\n'
+    'Android: download and open the app from ${Config.androidDownloadUrl} '
+    '(tap the .apk file).\n'
+    'iPhone: open ${Config.webAppUrl} in Safari, then Share > Add to Home Screen.\n\n'
+    'Sign up with this email address, then go to the Family tab. Accept the invite there, '
+    'or tap Join with code and enter ${fam.inviteCode}.';
 
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({super.key});
@@ -233,11 +248,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       tooltip: 'Copy join message',
                       onPressed: () {
                         Clipboard.setData(
-                          ClipboardData(
-                            text:
-                                'Join our family "${fam.name}" in Family Planner. '
-                                'Install the app, sign up, then tap Family > Join with code and enter ${fam.inviteCode}.',
-                          ),
+                          ClipboardData(text: inviteMessage(fam)),
                         );
                         toast(
                           context,
@@ -280,10 +291,27 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           type: TextInputType.emailAddress,
                         );
                         if (e != null && e.contains('@')) {
-                          await _do(
-                            () => Repo.inviteByEmail(e),
-                            'Invited. They will see it on their Family tab after signing up.',
+                          await _do(() => Repo.inviteByEmail(e));
+                          // The app has no mail server: hand the invite to the
+                          // person's own email app, ready to send.
+                          final mail = Uri(
+                            scheme: 'mailto',
+                            path: e.trim(),
+                            query: _encodeQuery({
+                              'subject': 'Join our family planner',
+                              'body': inviteMessage(fam),
+                            }),
                           );
+                          final opened = await launchUrl(mail);
+                          if (!opened && context.mounted) {
+                            Clipboard.setData(
+                              ClipboardData(text: inviteMessage(fam)),
+                            );
+                            toast(
+                              context,
+                              'No email app found. The invite message is copied; paste it in a chat.',
+                            );
+                          }
                         }
                       },
                     ),
