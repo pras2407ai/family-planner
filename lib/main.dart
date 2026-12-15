@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,7 +15,7 @@ Future<void> main() async {
   if (Config.isConfigured) {
     await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabaseKey);
   }
-  unawaited(Reminders.init().catchError((_) {}));
+  if (!kIsWeb) unawaited(Reminders.init().catchError((_) {}));
   runApp(const FamilyPlannerApp());
 }
 

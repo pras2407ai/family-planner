@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/calendar_sync.dart';
@@ -42,6 +43,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// Share the phone calendar and pick up new expense messages, at most
   /// every 10 minutes.
   void _backgroundWork() {
+    if (kIsWeb) return;
     final now = DateTime.now();
     if (now.difference(_lastBackground).inMinutes < 10) return;
     _lastBackground = now;
