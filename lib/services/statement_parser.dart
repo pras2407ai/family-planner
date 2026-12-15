@@ -80,6 +80,10 @@ class StatementParser {
   static final _dCompact = RegExp(r'^(20\d{2})(\d{2})(\d{2})$');
   static final _dDmy = RegExp(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})');
   static final _dDm = RegExp(r'^(\d{1,2})[-/.](\d{1,2})(?![-/.\d])');
+  static final _dTextMdy = RegExp(
+    r'^([a-z]{3,9})\.?\s+(\d{1,2}),?(?:\s+(\d{4}))?(?![\d:])',
+    caseSensitive: false,
+  );
   static final _dText = RegExp(
     r'^(\d{1,2})\s*([a-z]{3,9})\.?(?:\s*(\d{4}))?(?![a-z])',
     caseSensitive: false,
@@ -125,6 +129,11 @@ class StatementParser {
       final y = m.group(3) != null ? int.parse(m.group(3)!) : year;
       if (mo != null && y != null) return make(y, mo, int.parse(m.group(1)!));
     }
+    if ((m = _dTextMdy.firstMatch(s)) != null) {
+      final mo = _months[m!.group(1)!.toLowerCase()];
+      final y = m.group(3) != null ? int.parse(m.group(3)!) : year;
+      if (mo != null && y != null) return make(y, mo, int.parse(m.group(2)!));
+    }
     if (year != null && (m = _dDm.firstMatch(s)) != null) {
       return make(year, int.parse(m!.group(2)!), int.parse(m.group(1)!));
     }
@@ -134,8 +143,8 @@ class StatementParser {
   // ------------------------------------------------------------ amounts
 
   static final _amountCell = RegExp(
-    r'^([+-])?\s*(?:€|eur)?\s*([+-])?\s*(\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{1,2})|\d+(?:[.,]\d{1,2})?)'
-    r'\s*(?:€|eur)?\s*(-|\+|af|bij|d|c|cr|dr|debit|credit)?$',
+    r'^([+-])?\s*(?:€|eur|₹|inr|rs\.?|\$|£|usd|gbp)?\s*([+-])?\s*(\d{1,3}(?:[.,\s]\d{2,3})*(?:[.,]\d{1,2})|\d+(?:[.,]\d{1,2})?)'
+    r'\s*(?:€|eur|inr)?\s*(-|\+|af|bij|d|c|cr|dr|debit|credit)?\.?$',
     caseSensitive: false,
   );
 
@@ -550,31 +559,41 @@ class StatementParser {
   // ------------------------------------------------------------ PDF
 
   static final _skipLine = RegExp(
-    r'\b(saldo|balance|totaal|total|subtotal|vorig|nieuw saldo|opening|closing|'
-    r'pagina|page \d|rentedatum)\b',
+    r'\b(saldo|balance|totaal|total|subtotal|vorig|opening|closing|'
+    r'pagina|page \d|statement summary|b/f|c/f|brought forward|carried forward)\b',
     caseSensitive: false,
   );
-  static const _debitHeads = {
-    'af',
-    'debit',
-    'debet',
-    'uitgaven',
-    'afschrijvingen',
-    'bedrag af',
-    'money out',
-    'paid out',
-    'withdrawals',
-  };
-  static const _creditHeads = {
-    'bij',
-    'credit',
-    'inkomsten',
-    'bijschrijvingen',
-    'bedrag bij',
-    'money in',
-    'paid in',
-    'deposits',
-  };
+  static final _debitHead = RegExp(
+    r'^(af|debit|debet|debits|dr|uitgaven|afschrijving(en)?|bedrag af|money out|'
+    r'paid out|withdrawals?|withdrawal amt\.?|withdrawal amount|debit amount|'
+    r'withdrawal \(dr\)|debit \(dr\)|payments?|spent)$',
+    caseSensitive: false,
+  );
+  static final _creditHead = RegExp(
+    r'^(bij|credit|credits|cr|inkomsten|bijschrijving(en)?|bedrag bij|money in|'
+    r'paid in|deposits?|deposit amt\.?|deposit amount|credit amount|'
+    r'deposit \(cr\)|credit \(cr\)|receipts?|received)$',
+    caseSensitive: false,
+  );
+  static final _leadDate = RegExp(
+    r'^(\d{1,2}[-/.]\d{1,2}(?:[-/.]\d{2,4})?|\d{4}-\d{2}-\d{2}|'
+    r'\d{1,2}[-\s]*[a-z]{3,9}\.?(?:[-\s]*\d{2,4})?|'
+    r'[a-z]{3,9}\.?\s+\d{1,2},?(?:\s+\d{4})?)\s*',
+    caseSensitive: false,
+  );
+
+  static String _currencyHint(String text) {
+    final t = text.toLowerCase();
+    int n(Pattern p) => p.allMatches(t).length;
+    final scores = {
+      'EUR': n('€') + n(RegExp(r'\beur\b')),
+      'INR': n('₹') + n(RegExp(r'\binr\b')) + n(RegExp(r'\brs\.')),
+      'USD': n(r'$') + n(RegExp(r'\busd\b')),
+      'GBP': n('£') + n(RegExp(r'\bgbp\b')),
+    };
+    final best = scores.entries.reduce((a, b) => b.value > a.value ? b : a);
+    return best.value == 0 ? 'EUR' : best.key;
+  }
 
   /// [lines] come from the parse-statement server function:
   /// `[{page, y, items: [{x, w, t}]}]`, top to bottom.
@@ -592,106 +611,142 @@ class StatementParser {
             ),
         ],
     ];
+    final allText = ls
+        .take(200)
+        .map((l) => l.map((i) => i.t).join(' '))
+        .join('\n');
+    final currency = _currencyHint(allText);
 
     // Year for dates printed without one.
     int? year;
-    for (final l in ls.take(40)) {
-      final m = RegExp(r'\b(20\d{2})\b')
-          .firstMatch(l.map((i) => i.t).join(' '));
-      if (m != null) {
-        year = int.parse(m.group(1)!);
-        break;
-      }
-    }
+    final ym = RegExp(r'\b(20\d{2})\b').firstMatch(allText);
+    if (ym != null) year = int.parse(ym.group(1)!);
 
     double? debitR, creditR;
     final out = <StatementRow>[];
     final seen = <String, int>{};
-    ({DateTime date, double amount, int sign, double r, List<String> text})?
-    cur;
+
+    bool isAmount(String t) =>
+        RegExp(r'[.,]\d{2}\b').hasMatch(t) &&
+        parseAmountCell(t) != null &&
+        parseDate(t) == null;
+
+    // A transaction being collected: its date, description and amount
+    // (the amount can sit a line below or above the date on some layouts).
+    DateTime? date;
+    var text = <String>[];
+    ({double v, int sign, double r})? amt;
+    var linesSinceDate = 0;
 
     void flush() {
-      final c = cur;
-      cur = null;
-      if (c == null) return;
-      var s = c.sign;
+      final d = date;
+      final a = amt;
+      date = null;
+      amt = null;
+      final desc = text.join(' ').trim();
+      final head = text.isEmpty ? '' : text.first;
+      text = [];
+      if (d == null || a == null || a.v == 0) return;
+      var s = a.sign;
       if (s == 0 && debitR != null && creditR != null) {
-        s = (c.r - debitR).abs() <= (c.r - creditR).abs() ? -1 : 1;
+        s = (a.r - debitR).abs() <= (a.r - creditR).abs() ? -1 : 1;
       }
-      final desc = c.text.join(' ');
       out.add(
         _row(
-          date: c.date,
-          amount: c.amount,
+          date: d,
+          amount: a.v,
           debit: s <= 0,
-          currency: 'EUR',
-          merchant: cleanMerchant(desc),
+          currency: currency,
+          merchant: cleanMerchant(head.isEmpty ? desc : head),
           description: desc,
           seen: seen,
         ),
       );
     }
 
+    ({double v, int sign, double r})? pickAmount(
+      List<({double x, double r, String t})> items,
+    ) {
+      final amounts = [
+        for (final i in items)
+          if (isAmount(i.t)) (a: parseAmountCell(i.t)!, r: i.r),
+      ];
+      if (amounts.isEmpty) return null;
+      var pick = amounts.first;
+      if (debitR != null && creditR != null) {
+        // The amount closest to the debit or credit column, not the balance.
+        double dist(double r) => [
+          (r - debitR!).abs(),
+          (r - creditR!).abs(),
+        ].reduce((a, b) => a < b ? a : b);
+        pick = amounts.reduce((a, b) => dist(a.r) <= dist(b.r) ? a : b);
+      }
+      return (v: pick.a.$1, sign: pick.a.$2, r: pick.r);
+    }
+
     for (final items in ls) {
       if (items.isEmpty) continue;
-      final lower = items.map((i) => i.t.toLowerCase()).toList();
       // Column header: remember where the debit and credit columns are.
-      final di = lower.indexWhere(_debitHeads.contains);
-      final ci = lower.indexWhere(_creditHeads.contains);
-      if (di >= 0 && ci >= 0) {
+      final di = items.indexWhere((i) => _debitHead.hasMatch(i.t));
+      final ci = items.indexWhere((i) => _creditHead.hasMatch(i.t));
+      if (di >= 0 && ci >= 0 && di != ci) {
         flush();
         debitR = items[di].r;
         creditR = items[ci].r;
         continue;
       }
-      final text = items.map((i) => i.t).join(' ');
-      final d = parseDate(text, year: year);
-      final amounts = [
-        for (final i in items)
-          if (parseAmountCell(i.t) case final a?)
-            if (RegExp(r'[.,]\d{2}\b').hasMatch(i.t) && parseDate(i.t) == null)
-              (a: a, r: i.r),
+      final line = items.map((i) => i.t).join(' ');
+      if (_skipLine.hasMatch(line)) {
+        flush();
+        continue;
+      }
+
+      // A date in one of the first three pieces starts a new transaction
+      // (some banks put a row number first).
+      DateTime? d;
+      var dateIdx = -1;
+      for (var k = 0; k < items.length && k < 3 && d == null; k++) {
+        if (isAmount(items[k].t)) break;
+        // Longest first: "Jan" "2," "2026" can be printed as separate pieces.
+        for (var j = k + 2; j >= k; j--) {
+          if (j >= items.length) continue;
+          final joined = items.sublist(k, j + 1).map((i) => i.t).join(' ');
+          if (j > k &&
+              !RegExp(
+                r'^\S+\s+\d{1,2},?(\s+\d{4})?$|^\d{1,2}\s+\S+(\s+\d{4})?$',
+              ).hasMatch(joined)) {
+            continue;
+          }
+          final pd = parseDate(joined, year: year);
+          if (pd != null) {
+            d = pd;
+            dateIdx = j;
+            break;
+          }
+        }
+      }
+      final a = pickAmount(items);
+      final words = <String>[
+        for (var k = dateIdx + 1; k < items.length; k++)
+          if (!isAmount(items[k].t) && parseDate(items[k].t) == null)
+            items[k].t,
       ];
-      if (d != null && amounts.isNotEmpty && !_skipLine.hasMatch(text)) {
+      if (d != null) {
         flush();
-        // With debit/credit columns, take the amount sitting in one of them;
-        // otherwise the first amount (the last one is often the balance).
-        var pick = amounts.first;
-        if (debitR != null && creditR != null) {
-          double dist(double r) => [
-            (r - debitR!).abs(),
-            (r - creditR!).abs(),
-          ].reduce((a, b) => a < b ? a : b);
-          pick = amounts.reduce((a, b) => dist(a.r) <= dist(b.r) ? a : b);
+        date = d;
+        amt = a;
+        var w = words.join(' ');
+        final m = _leadDate.firstMatch(w);
+        if (m != null && parseDate(m.group(1)!, year: year) != null) {
+          w = w.substring(m.end);
         }
-        final words = <String>[
-          for (final i in items)
-            if (parseAmountCell(i.t) == null) i.t,
-        ];
-        // Drop the leading date(s) from the description.
-        var desc = words.join(' ');
-        for (var k = 0; k < 2; k++) {
-          final m = RegExp(
-            r'^(\d{1,2}[-/.]\d{1,2}(?:[-/.]\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}\s*[a-z]{3,9}\.?(?:\s*\d{4})?)\s*',
-            caseSensitive: false,
-          ).firstMatch(desc);
-          if (m == null) break;
-          desc = desc.substring(m.end);
-        }
-        cur = (
-          date: d,
-          amount: pick.a.$1,
-          sign: pick.a.$2,
-          r: pick.r,
-          text: [if (desc.trim().isNotEmpty) desc.trim()],
-        );
-      } else if (cur != null && amounts.isEmpty && d == null) {
-        // Continuation line of the description.
-        if (cur!.text.length < 3 && !_skipLine.hasMatch(text)) {
-          cur!.text.add(text);
-        }
-      } else {
-        flush();
+        if (w.trim().isNotEmpty) text.add(w.trim());
+        linesSinceDate = 0;
+      } else if (date != null) {
+        linesSinceDate++;
+        if (amt == null && a != null && linesSinceDate <= 2) amt = a;
+        if (linesSinceDate <= 3 && words.isNotEmpty) text.add(words.join(' '));
+        if (linesSinceDate > 3) flush();
       }
     }
     flush();

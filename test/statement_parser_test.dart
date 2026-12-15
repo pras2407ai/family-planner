@@ -149,4 +149,90 @@ CARD_PAYMENT,Current,2026-11-05 10:11:12,2026-11-05 11:00:00,Bol.com,-15.00,0.00
     expect(r.rows.single.debit, isTrue);
     expect(r.rows.single.description, 'Kruidvat 123 Utrecht NLD');
   });
+
+  test('Revolut PDF: month-first dates, Money out / Money in columns', () {
+    Map<String, Object> l(int y, List<List<Object>> items) => {
+      'page': 1,
+      'y': y,
+      'items': [
+        for (final i in items) {'x': i[0], 'w': i[1], 't': i[2]},
+      ],
+    };
+    final lines = [
+      l(800, [
+        [40, 200, 'EUR Statement'],
+      ]),
+      l(780, [
+        [40, 300, 'Generated on Apr 30, 2026'],
+      ]),
+      l(700, [
+        [
+          40,
+          260,
+          'Account transactions from January 1, 2026 to April 30, 2026',
+        ],
+      ]),
+      l(680, [
+        [40, 30, 'Date'],
+        [130, 60, 'Description'],
+        [380, 55, 'Money out'],
+        [460, 50, 'Money in'],
+        [530, 45, 'Balance'],
+      ]),
+      l(660, [
+        [40, 60, 'Jan 2, 2026'],
+        [130, 80, 'Albert Heijn'],
+        [395, 40, '€12.34'],
+        [530, 45, '€987.66'],
+      ]),
+      l(648, [
+        [130, 150, 'To: Albert Heijn, Amsterdam'],
+      ]),
+      l(636, [
+        [130, 80, 'Card: 516760******1234'],
+      ]),
+      l(620, [
+        [40, 60, 'Jan 5, 2026'],
+        [130, 80, 'Top-Up by *5678'],
+        [470, 40, '€500.00'],
+        [530, 50, '€1,487.66'],
+      ]),
+      l(600, [
+        [40, 60, 'Feb 14, 2026'],
+        [130, 80, 'Ikea'],
+        [385, 50, '€1,249.00'],
+        [530, 45, '€238.66'],
+      ]),
+    ];
+    final r = StatementParser.parsePdfLines(lines);
+    expect(r.rows.length, 3);
+    expect(r.rows.map((e) => e.debit), [true, false, true]);
+    expect(r.rows[0].date, DateTime(2026, 1, 2, 12));
+    expect(r.rows[0].merchant, 'Albert Heijn');
+    expect(r.rows[0].amount, 12.34);
+    expect(r.rows[2].amount, 1249);
+    expect(r.rows[0].currency, 'EUR');
+  });
+
+  test('Indian lakh amounts', () {
+    expect(StatementParser.parseAmountCell('1,23,456.50')!.$1, 123456.5);
+  });
+
+  test('PDF date split into separate pieces', () {
+    final r = StatementParser.parsePdfLines([
+      {
+        'page': 1,
+        'y': 700,
+        'items': [
+          {'x': 40, 'w': 20, 't': 'Mar'},
+          {'x': 62, 'w': 10, 't': '3,'},
+          {'x': 75, 'w': 30, 't': '2026'},
+          {'x': 130, 'w': 60, 't': 'Bol.com'},
+          {'x': 395, 'w': 40, 't': '€19.99'},
+        ],
+      },
+    ]);
+    expect(r.rows.single.date, DateTime(2026, 3, 3, 12));
+    expect(r.rows.single.merchant, 'Bol.com');
+  });
 }
