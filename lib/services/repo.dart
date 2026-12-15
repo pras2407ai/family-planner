@@ -116,7 +116,7 @@ class Repo {
     await app.refresh();
   }
 
-  /// Saves the invite and emails it (server side, from the family's Gmail).
+  /// Saves the invite and emails it (server side, through Brevo).
   static Future<void> inviteByEmail(String email) async {
     try {
       await db.functions.invoke('send-invite', body: {'email': email.trim()});

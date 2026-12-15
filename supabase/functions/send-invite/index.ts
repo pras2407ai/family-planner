@@ -1,7 +1,6 @@
-// Saves a family invite and emails it from the family's Gmail account.
-// Secrets: GMAIL_USER, GMAIL_APP_PASSWORD (a Google app password).
+// Saves a family invite and emails it through Brevo.
+// Secrets: BREVO_API_KEY, BREVO_SENDER_EMAIL (a sender verified in Brevo).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const WEB_APP = "https://pras2407ai.github.io/family-planner/";
 const ANDROID = "https://github.com/pras2407ai/family-planner/releases/latest";
@@ -39,9 +38,9 @@ Deno.serve(async (req) => {
   });
   if (insErr) return json({ error: insErr.message }, 400);
 
-  const gmailUser = Deno.env.get("GMAIL_USER");
-  const gmailPass = Deno.env.get("GMAIL_APP_PASSWORD");
-  if (!gmailUser || !gmailPass) return json({ error: "Email sending isn't set up yet." }, 500);
+  const apiKey = Deno.env.get("BREVO_API_KEY");
+  const sender = Deno.env.get("BREVO_SENDER_EMAIL");
+  if (!apiKey || !sender) return json({ error: "Invite saved, but email sending isn't set up yet." }, 500);
 
   const text =
     `${from} invited you to join the family "${fam!.name}" in Family Planner, to share calendars, ` +
@@ -59,22 +58,21 @@ Deno.serve(async (req) => {
 <p>Sign up with <b>${esc(to)}</b> and accept the invite on the Family tab, or use join code
 <b style="font-size:18px;letter-spacing:2px">${esc(fam!.invite_code)}</b>.</p></div>`;
 
-  const client = new SMTPClient({
-    connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: gmailUser, password: gmailPass } },
-  });
-  try {
-    await client.send({
-      from: `Family Planner <${gmailUser}>`,
-      replyTo: user.email ?? gmailUser,
-      to,
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": apiKey, "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify({
+      sender: { name: "Family Planner", email: sender },
+      replyTo: { email: user.email ?? sender },
+      to: [{ email: to }],
       subject: `${from} invited you to Family Planner`,
-      content: text,
-      html,
-    });
-  } catch (e) {
-    return json({ error: `Invite saved, but the email failed: ${e instanceof Error ? e.message : e}` }, 502);
-  } finally {
-    await client.close().catch(() => {});
+      htmlContent: html,
+      textContent: text,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    return json({ error: `Invite saved, but the email failed: ${detail.slice(0, 200)}` }, 502);
   }
   return json({ sent: true });
 });
