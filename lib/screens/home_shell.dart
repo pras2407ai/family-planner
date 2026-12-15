@@ -1,0 +1,87 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../services/calendar_sync.dart';
+import '../services/message_scanner.dart';
+import '../services/repo.dart';
+import 'calendar_screen.dart';
+import 'expenses_screen.dart';
+import 'family_screen.dart';
+import 'grocery_screen.dart';
+import 'today_screen.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  int _tab = 0;
+  DateTime _lastBackground = DateTime(2000);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _backgroundWork();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _backgroundWork();
+  }
+
+  /// Share the phone calendar and pick up new expense messages, at most
+  /// every 10 minutes.
+  void _backgroundWork() {
+    final now = DateTime.now();
+    if (now.difference(_lastBackground).inMinutes < 10) return;
+    _lastBackground = now;
+    unawaited(CalendarSync.sync().catchError((_) => 0));
+    unawaited(MessageScanner.scanAll().catchError((_) => ScanResult(0, 0)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final pages = [
+          const TodayScreen(),
+          const CalendarScreen(),
+          const GroceryScreen(),
+          const ExpensesScreen(),
+          const FamilyScreen(),
+        ];
+        return Scaffold(
+          body: IndexedStack(index: _tab, children: pages),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: [
+              const NavigationDestination(icon: Icon(Icons.today_outlined), label: 'Today'),
+              const NavigationDestination(icon: Icon(Icons.calendar_month_outlined), label: 'Calendar'),
+              const NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), label: 'Groceries'),
+              const NavigationDestination(icon: Icon(Icons.savings_outlined), label: 'Expenses'),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: app.family == null || app.myInvites.isNotEmpty,
+                  child: const Icon(Icons.group_outlined),
+                ),
+                label: 'Family',
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
