@@ -13,7 +13,7 @@ plugins {
 
 android {
     namespace = "app.familyplanner.family_planner"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
